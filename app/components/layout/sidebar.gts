@@ -1,6 +1,7 @@
 import Component from '@glimmer/component';
 import { LinkTo } from '@ember/routing';
 import { on } from '@ember/modifier';
+import { t } from 'ember-intl';
 
 import Icon from 'taskflow/components/ui/icon';
 
@@ -49,30 +50,33 @@ export default class Sidebar extends Component<SidebarSignature> {
         <span
           class="text-lg font-bold text-content {{if @collapsed 'md:sr-only'}}"
         >
-          TaskFlow
+          {{t "app.name"}}
         </span>
       </LinkTo>
 
-      <nav class="mt-8 flex flex-col gap-1" aria-label="Main navigation">
+      <nav
+        class="mt-8 flex flex-col gap-1"
+        aria-label={{t "layout.main-navigation"}}
+      >
         <p
           class="mb-2 px-3 text-xs font-semibold uppercase tracking-wide text-muted
             {{if @collapsed 'md:sr-only'}}"
         >
-          Workspace
+          {{t "common.workspace"}}
         </p>
 
         {{#each this.mainNavigation key="route" as |item|}}
           <LinkTo
             @route={{item.route}}
             class={{this.linkClasses}}
-            title={{item.label}}
+            title={{t item.label}}
             data-test-nav={{item.route}}
             {{on "click" @onNavigate}}
           >
             <Icon @name={{item.icon}} @size="md" />
 
             <span class={{if @collapsed "md:sr-only"}}>
-              {{item.label}}
+              {{t item.label}}
             </span>
           </LinkTo>
         {{/each}}
@@ -80,13 +84,13 @@ export default class Sidebar extends Component<SidebarSignature> {
 
       <nav
         class="mt-auto flex flex-col gap-1 border-t border-border pt-4"
-        aria-label="Secondary navigation"
+        aria-label={{t "layout.secondary-navigation"}}
       >
         {{#each this.secondaryNavigation key="route" as |item|}}
           <LinkTo
             @route={{item.route}}
             class={{this.linkClasses}}
-            title={{item.label}}
+            title={{t item.label}}
             data-test-nav={{item.route}}
             {{on "click" @onNavigate}}
           >

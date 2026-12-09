@@ -1,6 +1,7 @@
 import Component from '@glimmer/component';
 import { tracked } from '@glimmer/tracking';
 import { action } from '@ember/object';
+import { t } from 'ember-intl';
 
 import Sidebar from 'taskflow/components/layout/sidebar';
 import Header from 'taskflow/components/layout/header';
@@ -75,7 +76,7 @@ export default class AppShell extends Component<AppShellSignature> {
         </main>
 
         <footer class="border-t border-border px-6 py-4 text-xs text-muted">
-          TaskFlow · Project Management System
+          {{t "app.footer"}}
         </footer>
       </div>
     </div>

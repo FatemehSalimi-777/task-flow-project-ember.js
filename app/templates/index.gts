@@ -1,5 +1,14 @@
 import { LinkTo } from '@ember/routing';
+import { t } from 'ember-intl';
+
 import Icon from 'taskflow/components/ui/icon';
+
+const STAT_KEYS = [
+  'nav.projects',
+  'nav.tasks',
+  'dashboard.completed',
+  'dashboard.overdue',
+];
 
 <template>
   <section class="mx-auto max-w-7xl">
@@ -8,11 +17,11 @@ import Icon from 'taskflow/components/ui/icon';
     >
       <div>
         <h1 class="text-page-title font-bold text-content" data-test-page-title>
-          Dashboard
+          {{t "nav.dashboard"}}
         </h1>
 
         <p class="mt-1 text-muted">
-          Manage your projects, tasks and team.
+          {{t "dashboard.description"}}
         </p>
       </div>
 
@@ -21,17 +30,17 @@ import Icon from 'taskflow/components/ui/icon';
         class="inline-flex min-h-10 items-center justify-center gap-2 rounded-button bg-brand px-4 py-2 font-medium text-on-brand hover:bg-brand-hover"
       >
         <Icon @name="folder" @size="sm" />
-        View Projects
+        {{t "dashboard.view-projects"}}
       </LinkTo>
     </div>
 
     <div class="mt-8 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-      {{#each (array "Projects" "Tasks" "Completed" "Overdue") as |statLabel|}}
+      {{#each STAT_KEYS as |statKey|}}
         <div
           class="rounded-card border border-border bg-surface p-5 shadow-card transition-theme"
         >
           <p class="text-sm text-muted">
-            {{statLabel}}
+            {{t statKey}}
           </p>
 
           <p class="mt-3 text-3xl font-bold text-content">
@@ -43,7 +52,7 @@ import Icon from 'taskflow/components/ui/icon';
 
     <section class="mt-6 rounded-card border border-border bg-surface p-6">
       <h2 class="text-heading font-semibold">
-        Workspace Overview
+        {{t "dashboard.overview"}}
       </h2>
 
       <div
@@ -51,9 +60,7 @@ import Icon from 'taskflow/components/ui/icon';
       >
         <Icon @name="chart-bar" @size="xl" />
 
-        <p>
-          Project statistics will appear here.
-        </p>
+        <p>{{t "dashboard.empty"}}</p>
       </div>
     </section>
   </section>

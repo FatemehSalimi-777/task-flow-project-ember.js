@@ -2,6 +2,7 @@ import Component from '@glimmer/component';
 import { service } from '@ember/service';
 import { action } from '@ember/object';
 import { on } from '@ember/modifier';
+import { t } from 'ember-intl';
 
 import Icon from 'taskflow/components/ui/icon';
 
@@ -14,9 +15,9 @@ const THEME_OPTIONS: readonly {
   value: ThemePreference;
   label: string;
 }[] = [
-  { value: 'light', label: 'Light' },
-  { value: 'dark', label: 'Dark' },
-  { value: 'system', label: 'System' },
+  { value: 'light', label: 'theme.light' },
+  { value: 'dark', label: 'theme.dark' },
+  { value: 'system', label: 'theme.system' },
 ];
 
 export default class ThemeSwitcher extends Component {
@@ -62,13 +63,13 @@ export default class ThemeSwitcher extends Component {
 
       <select
         class="h-9 appearance-none rounded-input border border-border bg-surface ps-9 pe-8 text-xs font-medium text-content transition-colors hover:bg-surface-hover"
-        aria-label="Color theme"
+        aria-label={{t "theme.label"}}
         data-test-theme-select
         {{on "change" this.handleChange}}
       >
         {{#each this.options key="value" as |item|}}
           <option value={{item.value}} selected={{item.selected}}>
-            {{item.label}}
+            {{t item.label}}
           </option>
         {{/each}}
       </select>

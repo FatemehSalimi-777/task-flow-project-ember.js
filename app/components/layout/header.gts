@@ -1,8 +1,10 @@
 import type { TOC } from '@ember/component/template-only';
 
+import { t } from 'ember-intl';
 import Button from 'taskflow/components/ui/button';
 import Icon from 'taskflow/components/ui/icon';
 import ThemeSwitcher from 'taskflow/components/layout/theme-switcher';
+import LanguageSwitcher from 'taskflow/components/layout/language-switcher';
 
 interface HeaderSignature {
   Args: {
@@ -24,7 +26,7 @@ const Header: TOC<HeaderSignature> = <template>
         @size="sm"
         @onClick={{@onToggleMobile}}
         class="md:hidden"
-        aria-label="Toggle navigation"
+        aria-label={{t "layout.toggle-navigation"}}
         aria-expanded={{if @mobileOpen "true" "false"}}
         aria-controls="taskflow-sidebar"
         data-test-mobile-toggle
@@ -37,7 +39,7 @@ const Header: TOC<HeaderSignature> = <template>
         @size="sm"
         @onClick={{@onToggleSidebar}}
         class="hidden md:inline-flex"
-        aria-label="Toggle sidebar"
+        aria-label={{t "layout.toggle-sidebar"}}
         aria-expanded={{if @collapsed "false" "true"}}
         aria-controls="taskflow-sidebar"
         data-test-sidebar-toggle
@@ -46,14 +48,15 @@ const Header: TOC<HeaderSignature> = <template>
       </Button>
 
       <span class="font-semibold text-content">
-        Workspace
+        {{t "common.workspace"}}
       </span>
     </div>
 
     <div class="flex items-center gap-3">
+      <LanguageSwitcher />
       <ThemeSwitcher />
       <span class="hidden text-xs text-muted sm:inline">
-        TaskFlow
+        {{t "app-name"}}
       </span>
 
       <div
