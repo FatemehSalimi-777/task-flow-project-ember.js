@@ -1,3 +1,5 @@
+import Button from 'taskflow/components/ui/button';
+
 <template>
   <main class="min-h-screen bg-background p-6 text-content transition-theme">
     <div class="mx-auto max-w-5xl animate-fade-in">
@@ -70,12 +72,57 @@
 
         </div>
 
-        <button
-          type="button"
-          class="mt-6 rounded-button bg-brand px-5 py-3 font-medium text-on-brand transition-colors hover:bg-brand-hover"
-        >
-          Create Project
-        </button>
+        <div class="mt-6 flex flex-wrap items-center gap-3">
+          <Button @variant="primary">
+            Primary
+          </Button>
+
+          <Button @variant="secondary">
+            Secondary
+          </Button>
+
+          <Button @variant="danger">
+            Delete
+          </Button>
+
+          <Button @variant="outline">
+            Outline
+          </Button>
+
+          <Button @variant="ghost">
+            Ghost
+          </Button>
+        </div>
+
+        <div class="mt-6 flex flex-wrap items-center gap-3">
+          <Button @size="sm">
+            Small
+          </Button>
+
+          <Button @size="md">
+            Medium
+          </Button>
+
+          <Button @size="lg">
+            Large
+          </Button>
+        </div>
+
+        <div class="mt-6 flex flex-wrap items-center gap-3">
+          <Button @disabled={{true}}>
+            Disabled
+          </Button>
+
+          <Button @loading={{true}}>
+            Loading
+          </Button>
+        </div>
+
+        <div class="mt-6">
+          <Button @fullWidth={{true}}>
+            Full Width Button
+          </Button>
+        </div>
 
       </section>
 
