@@ -7,5 +7,12 @@ export default class Router extends EmberRouter {
 }
 
 Router.map(function () {
-  // Add route declarations here
+  this.route('projects');
+  this.route('tasks');
+  this.route('settings');
+  this.route('kanban');
+  this.route('calendar');
+  this.route('team');
+  this.route('reports');
+  this.route('ui-kit');
 });
