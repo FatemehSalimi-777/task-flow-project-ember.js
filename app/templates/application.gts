@@ -1,4 +1,6 @@
 import Button from 'taskflow/components/ui/button';
+import Icon from 'taskflow/components/ui/icon';
+import InputPreview from 'taskflow/components/ui/input-preview';
 
 <template>
   <main class="min-h-screen bg-background p-6 text-content transition-theme">
@@ -116,9 +118,15 @@ import Button from 'taskflow/components/ui/button';
           <Button @loading={{true}}>
             Loading
           </Button>
+
+          <Button @variant="primary">
+            <Icon @name="plus" @size="sm" />
+            Create Project
+          </Button>
         </div>
 
         <div class="mt-6">
+
           <Button @fullWidth={{true}}>
             Full Width Button
           </Button>
@@ -144,6 +152,7 @@ import Button from 'taskflow/components/ui/button';
         </div>
 
       </section>
+      <InputPreview />
 
     </div>
   </main>
