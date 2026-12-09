@@ -78,6 +78,7 @@ export const ICONS = {
   'log-out': ['M10 17l5-5-5-5', 'M15 12H3', 'M9 3h12v18H9'],
 
   info: ['M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0', 'M12 11v5', 'M12 7h.01'],
+  monitor: ['M3 4h18v13H3z', 'M12 17v4', 'M8 21h8'],
 } as const;
 
 export type IconName = keyof typeof ICONS;

@@ -2,6 +2,7 @@ import type { TOC } from '@ember/component/template-only';
 
 import Button from 'taskflow/components/ui/button';
 import Icon from 'taskflow/components/ui/icon';
+import ThemeSwitcher from 'taskflow/components/layout/theme-switcher';
 
 interface HeaderSignature {
   Args: {
@@ -50,6 +51,7 @@ const Header: TOC<HeaderSignature> = <template>
     </div>
 
     <div class="flex items-center gap-3">
+      <ThemeSwitcher />
       <span class="hidden text-xs text-muted sm:inline">
         TaskFlow
       </span>

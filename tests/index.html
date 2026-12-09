@@ -37,6 +37,35 @@
       import.meta.glob("./**/*.{js,ts,gjs,gts}", { eager: true });
       start();
     </script>
+    <script>
+  (() => {
+    let preference = 'system';
+
+    try {
+      const stored = localStorage.getItem('taskflow.theme');
+
+      if (
+        stored === 'light' ||
+        stored === 'dark' ||
+        stored === 'system'
+      ) {
+        preference = stored;
+      }
+    } catch {
+      // Fall back to the system preference.
+    }
+
+    const resolved =
+      preference === 'system'
+        ? window.matchMedia('(prefers-color-scheme: dark)')
+            .matches
+          ? 'dark'
+          : 'light'
+        : preference;
+
+    document.documentElement.dataset.theme = resolved;
+  })();
+</script>
 
     {{content-for "body-footer"}}
   </body>
