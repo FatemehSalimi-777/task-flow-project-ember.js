@@ -1,1 +1,9 @@
-/* Ember supports plain CSS out of the box. More info: https://cli.emberjs.com/release/advanced-use/stylesheets/ */
+@import "tailwindcss";
+@import "@fontsource-variable/inter";
+@import "@fontsource-variable/vazirmatn";
+@import "./theme.css";
+@import "./tokens.css";
+@import "./base.css";
+@import "./utilities.css";
+
+@source '../';

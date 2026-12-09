@@ -1,0 +1,35 @@
+@layer base {
+  html {
+    min-height: 100%;
+    font-family: var(--app-font);
+  }
+
+  body {
+    min-height: 100vh;
+    margin: 0;
+    background-color: var(--app-background);
+    color: var(--app-content);
+    font-family: var(--app-font);
+    font-size: 0.875rem;
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  button:not(:disabled) {
+    cursor: pointer;
+  }
+
+  button:disabled {
+    cursor: not-allowed;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--app-brand);
+    outline-offset: 3px;
+  }
+
+  ::selection {
+    background-color: var(--app-brand);
+    color: var(--app-on-brand);
+  }
+}

@@ -1,0 +1,67 @@
+:root {
+  color-scheme: light;
+
+  /* Layout colors */
+
+  --app-background: #f8fafc;
+  --app-surface: #fff;
+  --app-surface-hover: #f1f5f9;
+  --app-content: #0f172a;
+  --app-muted: #64748b;
+  --app-border: #e2e8f0;
+
+  /* Brand colors */
+
+  --app-brand: #4f46e5;
+  --app-brand-hover: #4338ca;
+  --app-on-brand: #fff;
+
+  /* Semantic colors */
+
+  --app-success: #15803d;
+  --app-success-soft: #dcfce7;
+  --app-danger: #b91c1c;
+  --app-danger-soft: #fee2e2;
+  --app-warning: #92400e;
+  --app-warning-soft: #fef3c7;
+  --app-info: #0369a1;
+  --app-info-soft: #e0f2fe;
+
+  /* Default font */
+
+  --app-font: var(--font-en);
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  /* Layout colors */
+
+  --app-background: #0f172a;
+  --app-surface: #1e293b;
+  --app-surface-hover: #334155;
+  --app-content: #f1f5f9;
+  --app-muted: #94a3b8;
+  --app-border: #334155;
+
+  /* Brand colors */
+
+  --app-brand: #6366f1;
+  --app-brand-hover: #4f46e5;
+  --app-on-brand: #0f172a;
+
+  /* Semantic colors */
+
+  --app-success: #4ade80;
+  --app-success-soft: #14532d;
+  --app-danger: #f87171;
+  --app-danger-soft: #7f1d1d;
+  --app-warning: #fbbf24;
+  --app-warning-soft: #78350f;
+  --app-info: #38bdf8;
+  --app-info-soft: #0c4a6e;
+}
+
+:lang(fa) {
+  --app-font: var(--font-fa);
+}

@@ -1,0 +1,109 @@
+@custom-variant dark (
+  &:where([data-theme='dark'], [data-theme='dark'] *)
+);
+
+@theme {
+  /* Primary color palette */
+
+  --color-primary-50: #eef2ff;
+  --color-primary-100: #e0e7ff;
+  --color-primary-200: #c7d2fe;
+  --color-primary-300: #a5b4fc;
+  --color-primary-400: #818cf8;
+  --color-primary-500: #6366f1;
+  --color-primary-600: #4f46e5;
+  --color-primary-700: #4338ca;
+  --color-primary-800: #3730a3;
+  --color-primary-900: #312e81;
+  --color-primary-950: #1e1b4b;
+
+  /* Font families */
+
+  --font-en: "Inter Variable", sans-serif;
+  --font-fa: "Vazirmatn Variable", sans-serif;
+
+  /* Typography */
+
+  --text-caption: 0.75rem;
+  --text-body: 0.875rem;
+  --text-heading: 1.5rem;
+  --text-page-title: 1.875rem;
+
+  /* Responsive breakpoints */
+
+  --breakpoint-xs: 30rem;
+  --breakpoint-sm: 40rem;
+  --breakpoint-md: 48rem;
+  --breakpoint-lg: 64rem;
+  --breakpoint-xl: 80rem;
+  --breakpoint-2xl: 96rem;
+  --breakpoint-3xl: 120rem;
+
+  /* Spacing */
+
+  --spacing: 0.25rem;
+  --spacing-sidebar: 16rem;
+  --spacing-sidebar-collapsed: 4.5rem;
+  --spacing-header: 4rem;
+
+  /* Border radius */
+
+  --radius-button: 0.5rem;
+  --radius-input: 0.5rem;
+  --radius-card: 0.75rem;
+  --radius-modal: 1rem;
+
+  /* Shadows */
+
+  --shadow-card: 0 1px 3px rgb(0 0 0 / 8%);
+  --shadow-dropdown: 0 8px 24px rgb(0 0 0 / 12%);
+  --shadow-modal: 0 16px 48px rgb(0 0 0 / 16%);
+
+  /* Animations */
+
+  --animate-fade-in: fade-in 200ms ease-out;
+  --animate-slide-up: slide-up 250ms ease-out;
+
+  @keyframes fade-in {
+    from {
+      opacity: 0;
+    }
+
+    to {
+      opacity: 1;
+    }
+  }
+
+  @keyframes slide-up {
+    from {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+}
+
+@theme inline {
+  --color-background: var(--app-background);
+  --color-surface: var(--app-surface);
+  --color-surface-hover: var(--app-surface-hover);
+  --color-content: var(--app-content);
+  --color-muted: var(--app-muted);
+  --color-border: var(--app-border);
+  --color-brand: var(--app-brand);
+  --color-brand-hover: var(--app-brand-hover);
+  --color-on-brand: var(--app-on-brand);
+  --color-success: var(--app-success);
+  --color-success-soft: var(--app-success-soft);
+  --color-danger: var(--app-danger);
+  --color-danger-soft: var(--app-danger-soft);
+  --color-warning: var(--app-warning);
+  --color-warning-soft: var(--app-warning-soft);
+  --color-info: var(--app-info);
+  --color-info-soft: var(--app-info-soft);
+  --font-sans: var(--app-font);
+}

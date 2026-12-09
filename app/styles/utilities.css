@@ -1,0 +1,38 @@
+@utility scrollbar-thin {
+  scrollbar-width: thin;
+  scrollbar-color: var(--app-border) transparent;
+}
+
+@utility scrollbar-hidden {
+  scrollbar-width: none;
+}
+
+@layer utilities {
+  .scrollbar-hidden::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+@utility transition-theme {
+  transition-property: background-color, border-color, color;
+  transition-duration: 200ms;
+  transition-timing-function: ease-in-out;
+}
+
+@utility flex-center {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+@utility text-truncate {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .transition-theme {
+    transition: none;
+  }
+}
