@@ -1,6 +1,7 @@
 import Button from 'taskflow/components/ui/button';
 import Icon from 'taskflow/components/ui/icon';
 import InputPreview from 'taskflow/components/ui/input-preview';
+import FormPreview from 'taskflow/components/ui/form-preview';
 
 <template>
   <main class="min-h-screen bg-background p-6 text-content transition-theme">
@@ -153,6 +154,7 @@ import InputPreview from 'taskflow/components/ui/input-preview';
 
       </section>
       <InputPreview />
+      <FormPreview />
 
     </div>
   </main>
