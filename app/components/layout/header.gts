@@ -56,7 +56,7 @@ const Header: TOC<HeaderSignature> = <template>
       <LanguageSwitcher />
       <ThemeSwitcher />
       <span class="hidden text-xs text-muted sm:inline">
-        {{t "app-name"}}
+        {{t "app.name"}}
       </span>
 
       <div

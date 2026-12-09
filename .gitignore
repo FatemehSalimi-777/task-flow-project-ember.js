@@ -16,3 +16,6 @@
 
 # broccoli-debug
 /DEBUG/
+
+# Mock API runtime database
+/mock-api/db.json

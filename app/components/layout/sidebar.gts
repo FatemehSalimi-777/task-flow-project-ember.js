@@ -97,7 +97,7 @@ export default class Sidebar extends Component<SidebarSignature> {
             <Icon @name={{item.icon}} @size="md" />
 
             <span class={{if @collapsed "md:sr-only"}}>
-              {{item.label}}
+              {{t item.label}}
             </span>
           </LinkTo>
         {{/each}}

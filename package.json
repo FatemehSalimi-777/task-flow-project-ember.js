@@ -28,7 +28,9 @@
     "lint:js:fix": "eslint . --fix",
     "start": "vite",
     "test": "vite build --mode development && testem ci --port 0",
-    "lint:types": "ember-tsc --noEmit"
+    "lint:types": "ember-tsc --noEmit",
+    "api:reset": "node mock-api/reset.mjs",
+    "api": "json-server --watch mock-api/db.json --host 127.0.0.1 --port 3001"
   },
   "devDependencies": {
     "@babel/core": "^7.29.13",
@@ -85,6 +87,7 @@
     "eslint-plugin-qunit": "^8.2.6",
     "eslint-plugin-warp-drive": "^5.9.1",
     "globals": "^16.5.0",
+    "json-server": "^0.17.4",
     "prettier": "^3.9.10",
     "prettier-plugin-ember-template-tag": "^2.1.8",
     "qunit": "^2.26.0",
