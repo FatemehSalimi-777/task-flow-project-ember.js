@@ -1,11 +1,15 @@
 import { module, test } from 'qunit';
 import { visit, select } from '@ember/test-helpers';
 import { setupApplicationTest } from 'taskflow/tests/helpers';
+import MockApiService from 'taskflow/tests/helpers/mock-api';
 
 import { LOCALE_STORAGE_KEY } from 'taskflow/types/locale';
 
 module('Acceptance | localization', function (hooks) {
   setupApplicationTest(hooks);
+  hooks.beforeEach(function () {
+    this.owner.register('service:api', MockApiService);
+  });
 
   let previousLocale: string | null;
   let previousLang: string;

@@ -1,9 +1,13 @@
 import { module, test } from 'qunit';
 import { visit, currentURL } from '@ember/test-helpers';
 import { setupApplicationTest } from 'taskflow/tests/helpers';
+import MockApiService from 'taskflow/tests/helpers/mock-api';
 
 module('Acceptance | application layout', function (hooks) {
   setupApplicationTest(hooks);
+  hooks.beforeEach(function () {
+    this.owner.register('service:api', MockApiService);
+  });
 
   test('it renders the application layout', async function (assert) {
     await visit('/');

@@ -36,5 +36,11 @@
   "dashboard.overdue": "Overdue",
   "dashboard.overview": "Workspace Overview",
   "dashboard.empty": "Project statistics will appear here.",
-  "pages.description": "{page} workspace"
+  "pages.description": "{page} workspace",
+  "dashboard.active-members": "Active Team Members",
+  "dashboard.project-progress": "Project Progress",
+  "dashboard.task-progress": "{completed} of {total} tasks completed",
+  "dashboard.load-error": "Unable to load dashboard data.",
+  "dashboard.retry-message": "Check the API connection and refresh the page.",
+  "dashboard.no-projects": "No projects found."
 }

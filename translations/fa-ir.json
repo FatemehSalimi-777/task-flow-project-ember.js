@@ -36,5 +36,11 @@
   "dashboard.overdue": "عقب‌افتاده",
   "dashboard.overview": "نمای کلی فضای کاری",
   "dashboard.empty": "آمار پروژه‌ها در این بخش نمایش داده خواهد شد.",
-  "pages.description": "فضای کاری {page}"
+  "pages.description": "فضای کاری {page}",
+  "dashboard.active-members": "اعضای فعال تیم",
+  "dashboard.project-progress": "پیشرفت پروژه‌ها",
+  "dashboard.task-progress": "{completed} از {total} وظیفه تکمیل شده",
+  "dashboard.load-error": "دریافت اطلاعات داشبورد ناموفق بود.",
+  "dashboard.retry-message": "اتصال به API را بررسی و صفحه را مجدداً بارگذاری کنید.",
+  "dashboard.no-projects": "هیچ پروژه‌ای یافت نشد."
 }
