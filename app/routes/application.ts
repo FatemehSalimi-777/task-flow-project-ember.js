@@ -8,11 +8,13 @@ import translationsFa from 'virtual:ember-intl/translations/fa-ir';
 export default class ApplicationRoute extends Route {
   @service declare intl: Services['intl'];
   @service declare locale: Services['locale'];
+  @service declare session: Services['session'];
 
   override beforeModel(): void {
     this.intl.addTranslations('en-us', translationsEn);
     this.intl.addTranslations('fa-ir', translationsFa);
 
     this.locale.initialize();
+    this.session.restore();
   }
 }

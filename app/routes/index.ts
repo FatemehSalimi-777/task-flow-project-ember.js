@@ -1,10 +1,10 @@
-import Route from '@ember/routing/route';
+import AuthenticatedRoute from 'taskflow/utils/authenticated-route';
 import { service } from '@ember/service';
 
 import type ApiService from 'taskflow/services/api';
 import type { DashboardModel } from 'taskflow/types/dashboard';
 
-export default class IndexRoute extends Route {
+export default class IndexRoute extends AuthenticatedRoute {
   @service declare api: ApiService;
 
   override async model(): Promise<DashboardModel | null> {

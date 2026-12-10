@@ -4,9 +4,22 @@ import { visit, select } from '@ember/test-helpers';
 import { setupApplicationTest } from 'taskflow/tests/helpers';
 import { THEME_STORAGE_KEY } from 'taskflow/types/theme';
 import MockApiService from 'taskflow/tests/helpers/mock-api';
+import {
+  ADMIN_USER,
+  isolateSession,
+} from 'taskflow/tests/helpers/mock-session';
 
 module('Acceptance | theme management', function (hooks) {
   setupApplicationTest(hooks);
+  let restoreSession: () => void;
+
+  hooks.beforeEach(function () {
+    restoreSession = isolateSession(ADMIN_USER);
+  });
+
+  hooks.afterEach(function () {
+    restoreSession();
+  });
   hooks.beforeEach(function () {
     this.owner.register('service:api', MockApiService);
   });

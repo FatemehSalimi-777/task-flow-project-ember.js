@@ -15,4 +15,6 @@ Router.map(function () {
   this.route('team');
   this.route('reports');
   this.route('ui-kit');
+  this.route('login');
+  this.route('forbidden');
 });

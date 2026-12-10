@@ -2,9 +2,11 @@ import Component from '@glimmer/component';
 import { LinkTo } from '@ember/routing';
 import { on } from '@ember/modifier';
 import { t } from 'ember-intl';
+import { service } from '@ember/service';
 
 import Icon from 'taskflow/components/ui/icon';
 
+import type SessionService from 'taskflow/services/session';
 import {
   MAIN_NAVIGATION,
   SECONDARY_NAVIGATION,
@@ -18,8 +20,17 @@ interface SidebarSignature {
 }
 
 export default class Sidebar extends Component<SidebarSignature> {
-  mainNavigation = MAIN_NAVIGATION;
-  secondaryNavigation = SECONDARY_NAVIGATION;
+  @service declare session: SessionService;
+
+  get mainNavigation() {
+    return MAIN_NAVIGATION.filter((item) => this.session.canAccess(item.route));
+  }
+
+  get secondaryNavigation() {
+    return SECONDARY_NAVIGATION.filter((item) =>
+      this.session.canAccess(item.route),
+    );
+  }
 
   get linkClasses(): string {
     return [

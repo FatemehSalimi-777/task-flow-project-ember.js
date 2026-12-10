@@ -42,5 +42,21 @@
   "dashboard.task-progress": "{completed} از {total} وظیفه تکمیل شده",
   "dashboard.load-error": "دریافت اطلاعات داشبورد ناموفق بود.",
   "dashboard.retry-message": "اتصال به API را بررسی و صفحه را مجدداً بارگذاری کنید.",
-  "dashboard.no-projects": "هیچ پروژه‌ای یافت نشد."
+  "dashboard.no-projects": "هیچ پروژه‌ای یافت نشد.",
+  "auth.title": "ورود به تسک‌فلو",
+  "auth.description": "برای دسترسی به فضای کاری وارد شوید.",
+  "auth.email": "آدرس ایمیل",
+  "auth.password": "رمز عبور",
+  "auth.login": "ورود",
+  "auth.logout": "خروج",
+  "auth.invalid-credentials": "ایمیل یا رمز عبور نامعتبر است.",
+  "auth.server-error": "برقراری ارتباط با سرور ناموفق بود.",
+  "auth.demo-account": "حساب‌های آزمایشی",
+  "auth.demo-password": "رمز عبور آزمایشی",
+  "auth.forbidden-title": "دسترسی غیرمجاز",
+  "auth.forbidden-description": "شما مجوز دسترسی به این صفحه را ندارید.",
+  "auth.back-dashboard": "بازگشت به داشبورد",
+  "role.admin": "مدیر سیستم",
+  "role.manager": "مدیر پروژه",
+  "role.member": "عضو تیم"
 }

@@ -1,7 +1,7 @@
-import AppShell from 'taskflow/components/layout/app-shel';
+import ApplicationFrame from 'taskflow/components/layout/application-frame';
 
 <template>
-  <AppShell>
+  <ApplicationFrame>
     {{outlet}}
-  </AppShell>
+  </ApplicationFrame>
 </template>

@@ -42,5 +42,21 @@
   "dashboard.task-progress": "{completed} of {total} tasks completed",
   "dashboard.load-error": "Unable to load dashboard data.",
   "dashboard.retry-message": "Check the API connection and refresh the page.",
-  "dashboard.no-projects": "No projects found."
+  "dashboard.no-projects": "No projects found.",
+  "auth.title": "Sign in to TaskFlow",
+  "auth.description": "Sign in to access your workspace.",
+  "auth.email": "Email address",
+  "auth.password": "Password",
+  "auth.login": "Sign in",
+  "auth.logout": "Sign out",
+  "auth.invalid-credentials": "Invalid email or password.",
+  "auth.server-error": "Unable to connect to the server.",
+  "auth.demo-account": "Demo accounts",
+  "auth.demo-password": "Demo password",
+  "auth.forbidden-title": "Access denied",
+  "auth.forbidden-description": "You do not have permission to access this page.",
+  "auth.back-dashboard": "Back to dashboard",
+  "role.admin": "Administrator",
+  "role.manager": "Manager",
+  "role.member": "Member"
 }

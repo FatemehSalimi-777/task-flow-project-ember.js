@@ -2,9 +2,22 @@ import { module, test } from 'qunit';
 import { visit, currentURL } from '@ember/test-helpers';
 import { setupApplicationTest } from 'taskflow/tests/helpers';
 import MockApiService from 'taskflow/tests/helpers/mock-api';
+import {
+  ADMIN_USER,
+  isolateSession,
+} from 'taskflow/tests/helpers/mock-session';
 
 module('Acceptance | application layout', function (hooks) {
   setupApplicationTest(hooks);
+  let restoreSession: () => void;
+
+  hooks.beforeEach(function () {
+    restoreSession = isolateSession(ADMIN_USER);
+  });
+
+  hooks.afterEach(function () {
+    restoreSession();
+  });
   hooks.beforeEach(function () {
     this.owner.register('service:api', MockApiService);
   });

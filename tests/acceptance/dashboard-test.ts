@@ -1,6 +1,10 @@
 import { module, test } from 'qunit';
 import { visit } from '@ember/test-helpers';
 import { setupApplicationTest } from 'taskflow/tests/helpers';
+import {
+  ADMIN_USER,
+  isolateSession,
+} from 'taskflow/tests/helpers/mock-session';
 
 import MockApiService, {
   FailingApiService,
@@ -9,6 +13,15 @@ import MockApiService, {
 
 module('Acceptance | dashboard', function (hooks) {
   setupApplicationTest(hooks);
+  let restoreSession: () => void;
+
+  hooks.beforeEach(function () {
+    restoreSession = isolateSession(ADMIN_USER);
+  });
+
+  hooks.afterEach(function () {
+    restoreSession();
+  });
 
   test('it displays dashboard statistics', async function (assert) {
     this.owner.register('service:api', MockApiService);
