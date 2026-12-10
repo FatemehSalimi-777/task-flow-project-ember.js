@@ -723,4 +723,55 @@ module('Acceptance | projects', function (hooks) {
     assert.dom('[data-test-restore-project]').exists();
     assert.dom('[data-test-delete-project]').doesNotExist();
   });
+  test('it allows managers to create projects', async function (assert) {
+    localStorage.setItem(
+      SESSION_STORAGE_KEY,
+      JSON.stringify({
+        id: 'u-2',
+        name: 'Ali Mohammadi',
+        email: 'ali@example.com',
+        role: 'manager',
+      }),
+    );
+
+    this.owner.register('service:api', ProjectCreationApi);
+
+    await visit('/projects');
+
+    assert.dom('[data-test-new-project]').exists();
+
+    await fillProjectForm();
+
+    await click('[data-test-create-project-submit]');
+
+    assert
+      .dom('[data-test-project-card="p-new"]')
+      .includesText('Mobile Application');
+  });
+
+  test('it allows managers to edit projects', async function (assert) {
+    localStorage.setItem(
+      SESSION_STORAGE_KEY,
+      JSON.stringify({
+        id: 'u-2',
+        name: 'Ali Mohammadi',
+        email: 'ali@example.com',
+        role: 'manager',
+      }),
+    );
+
+    this.owner.register('service:api', ProjectEditingApi);
+
+    await visit('/projects');
+
+    await click('[data-test-edit-project="p-1"]');
+
+    await fillIn('[data-test-edit-project-name]', 'Manager Updated Project');
+
+    await click('[data-test-edit-project-submit]');
+
+    assert
+      .dom('[data-test-project-card="p-1"]')
+      .includesText('Manager Updated Project');
+  });
 });

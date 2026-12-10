@@ -6,6 +6,10 @@ import { t } from 'ember-intl';
 
 import type ApiService from 'taskflow/services/api';
 import type SessionService from 'taskflow/services/session';
+import {
+  canPerformProjectAction,
+  isProjectLifecycleStatusAllowed,
+} from 'taskflow/utils/project-permissions';
 
 import Button from 'taskflow/components/ui/button';
 import Icon from 'taskflow/components/ui/icon';
@@ -31,11 +35,10 @@ export default class ProjectLifecycle extends Component<ProjectLifecycleSignatur
   @tracked errorKey = '';
 
   get canConfirm(): boolean {
-    if (this.args.request.action === 'delete') {
-      return this.session.isAdmin;
-    }
-
-    return this.session.isAdmin || this.session.isManager;
+    return canPerformProjectAction(
+      this.session.user?.role,
+      this.args.request.action,
+    );
   }
 
   get titleKey(): string {
@@ -73,12 +76,9 @@ export default class ProjectLifecycle extends Component<ProjectLifecycleSignatur
     try {
       const current = await this.api.findRecord('projects', project.id);
 
-      const isArchived = current.status === 'archived';
+      // const isArchived = current.status === 'archived';
 
-      if (
-        (operation === 'archive' && isArchived) ||
-        (operation !== 'archive' && !isArchived)
-      ) {
+      if (!isProjectLifecycleStatusAllowed(current.status, operation)) {
         this.errorKey = 'projects.lifecycle.invalid-status';
         return;
       }
@@ -109,7 +109,9 @@ export default class ProjectLifecycle extends Component<ProjectLifecycleSignatur
           this.errorKey = 'projects.lifecycle.has-dependencies';
           return;
         }
-
+        if (!this.canConfirm) {
+          return;
+        }
         await this.api.deleteRecord('projects', project.id);
 
         result = {
@@ -117,6 +119,9 @@ export default class ProjectLifecycle extends Component<ProjectLifecycleSignatur
           id: project.id,
         };
       } else {
+        if (!this.canConfirm) {
+          return;
+        }
         const updatedProject = await this.api.updateRecord(
           'projects',
           project.id,

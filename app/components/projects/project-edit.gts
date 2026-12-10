@@ -18,6 +18,7 @@ import Icon from 'taskflow/components/ui/icon';
 import { PROJECT_STATUSES, PROJECT_PRIORITIES } from 'taskflow/types/projects';
 
 import type { Project, UpdatePayload } from 'taskflow/types/entities';
+import { canPerformProjectAction } from 'taskflow/utils/project-permissions';
 
 interface ProjectEditSignature {
   Args: {
@@ -54,7 +55,7 @@ export default class ProjectEdit extends Component<ProjectEditSignature> {
   };
 
   get canEdit(): boolean {
-    return this.session.isAdmin || this.session.isManager;
+    return canPerformProjectAction(this.session.user?.role, 'edit');
   }
 
   get statusOptions(): SelectOption[] {

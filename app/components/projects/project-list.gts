@@ -18,6 +18,10 @@ import Icon from 'taskflow/components/ui/icon';
 import ProjectCard from 'taskflow/components/projects/project-card';
 import ProjectCreate from 'taskflow/components/projects/project-create';
 import ProjectLifecycle from 'taskflow/components/projects/project-lifecycle';
+import {
+  canPerformProjectAction,
+  isProjectLifecycleStatusAllowed,
+} from 'taskflow/utils/project-permissions';
 
 import {
   PROJECT_STATUSES,
@@ -102,10 +106,6 @@ export default class ProjectList extends Component<ProjectListSignature> {
     return Boolean(this.search || this.status || this.priority);
   }
 
-  get canEdit(): boolean {
-    return this.session.isAdmin || this.session.isManager;
-  }
-
   get isEditing(): boolean {
     return this.editingProject !== null;
   }
@@ -132,8 +132,12 @@ export default class ProjectList extends Component<ProjectListSignature> {
       });
   }
 
+  get canEdit(): boolean {
+    return canPerformProjectAction(this.session.user?.role, 'edit');
+  }
+
   get canDelete(): boolean {
-    return this.session.isAdmin;
+    return canPerformProjectAction(this.session.user?.role, 'delete');
   }
 
   get hasOpenProjectAction(): boolean {
@@ -205,21 +209,15 @@ export default class ProjectList extends Component<ProjectListSignature> {
 
   @action
   startLifecycle(project: Project, operation: ProjectLifecycleAction): void {
-    if (!this.canEdit || this.hasOpenProjectAction) {
+    if (this.hasOpenProjectAction) {
       return;
     }
 
-    if (
-      operation === 'delete' &&
-      (!this.canDelete || project.status !== 'archived')
-    ) {
+    if (!canPerformProjectAction(this.session.user?.role, operation)) {
       return;
     }
 
-    if (
-      (operation === 'archive' && project.status === 'archived') ||
-      (operation === 'restore' && project.status !== 'archived')
-    ) {
+    if (!isProjectLifecycleStatusAllowed(project.status, operation)) {
       return;
     }
 

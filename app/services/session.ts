@@ -2,6 +2,7 @@ import Service, { service } from '@ember/service';
 import { tracked } from '@glimmer/tracking';
 
 import type ApiService from 'taskflow/services/api';
+import { canPerformProjectAction } from 'taskflow/utils/project-permissions';
 
 import {
   DEMO_PASSWORD,
@@ -33,6 +34,10 @@ export default class SessionService extends Service {
     }
 
     const section = route.split('.')[0];
+
+    if (section === 'projects' || section === 'project-details') {
+      return canPerformProjectAction(this.user.role, 'view');
+    }
 
     if (section === 'settings' || section === 'ui-kit') {
       return this.isAdmin;

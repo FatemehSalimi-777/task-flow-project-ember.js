@@ -20,6 +20,7 @@ import Icon from 'taskflow/components/ui/icon';
 import { PROJECT_STATUSES, PROJECT_PRIORITIES } from 'taskflow/types/projects';
 
 import type { CreatePayload, Team, User } from 'taskflow/types/entities';
+import { canPerformProjectAction } from 'taskflow/utils/project-permissions';
 
 interface ProjectDraft {
   name: string;
@@ -63,7 +64,7 @@ export default class ProjectCreate extends Component {
   @tracked teams: Team[] = [];
 
   get canCreate(): boolean {
-    return this.session.isAdmin || this.session.isManager;
+    return canPerformProjectAction(this.session.user?.role, 'create');
   }
 
   get isBusy(): boolean {
