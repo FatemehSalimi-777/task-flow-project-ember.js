@@ -138,5 +138,21 @@
   "projects.lifecycle.delete-success": "Project deleted successfully.",
   "projects.lifecycle.invalid-status": "The project status has changed. Refresh the page and try again.",
   "projects.lifecycle.has-dependencies": "This project contains dependent records and cannot be deleted.",
-  "projects.lifecycle.request-error": "Unable to complete the operation. Please try again."
+  "projects.lifecycle.request-error": "Unable to complete the operation. Please try again.",
+  "projects.details.title": "Project Details",
+  "projects.details.view": "View Details",
+  "projects.details.back": "Back to projects",
+  "projects.details.overview": "Project Overview",
+  "projects.details.tasks": "Project Tasks",
+  "projects.details.members": "Project Members",
+  "projects.details.activity": "Activity History",
+  "projects.details.created-at": "Created at",
+  "projects.details.updated-at": "Last updated",
+  "projects.details.unknown-team": "Unknown team",
+  "projects.details.no-date": "Not specified",
+  "projects.details.unassigned": "Unassigned",
+  "projects.details.no-tasks": "No tasks in this project.",
+  "projects.details.no-members": "No members in this project.",
+  "projects.details.not-found": "Project not found.",
+  "projects.details.load-error": "Unable to load project details."
 }

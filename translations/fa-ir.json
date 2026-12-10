@@ -138,5 +138,21 @@
   "projects.lifecycle.delete-success": "پروژه با موفقیت حذف شد.",
   "projects.lifecycle.invalid-status": "وضعیت پروژه تغییر کرده است. صفحه را مجدداً بارگذاری کنید.",
   "projects.lifecycle.has-dependencies": "این پروژه دارای اطلاعات وابسته است و امکان حذف آن وجود ندارد.",
-  "projects.lifecycle.request-error": "انجام عملیات ناموفق بود. لطفاً دوباره تلاش کنید."
+  "projects.lifecycle.request-error": "انجام عملیات ناموفق بود. لطفاً دوباره تلاش کنید.",
+  "projects.details.title": "جزئیات پروژه",
+  "projects.details.view": "مشاهده جزئیات",
+  "projects.details.back": "بازگشت به پروژه‌ها",
+  "projects.details.overview": "نمای کلی پروژه",
+  "projects.details.tasks": "وظایف پروژه",
+  "projects.details.members": "اعضای پروژه",
+  "projects.details.activity": "تاریخچه فعالیت‌ها",
+  "projects.details.created-at": "تاریخ ایجاد",
+  "projects.details.updated-at": "آخرین به‌روزرسانی",
+  "projects.details.unknown-team": "تیم نامشخص",
+  "projects.details.no-date": "تعیین نشده",
+  "projects.details.unassigned": "بدون مسئول",
+  "projects.details.no-tasks": "هیچ وظیفه‌ای در این پروژه وجود ندارد.",
+  "projects.details.no-members": "هیچ عضوی در این پروژه وجود ندارد.",
+  "projects.details.not-found": "پروژه یافت نشد.",
+  "projects.details.load-error": "دریافت جزئیات پروژه ناموفق بود."
 }

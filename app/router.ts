@@ -8,6 +8,10 @@ export default class Router extends EmberRouter {
 
 Router.map(function () {
   this.route('projects');
+
+  this.route('project-details', {
+    path: '/projects/:project_id',
+  });
   this.route('tasks');
   this.route('settings');
   this.route('kanban');
