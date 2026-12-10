@@ -31,16 +31,18 @@ export default class UserMenu extends Component {
           <Icon @name="user" @size="sm" />
         </div>
 
-        <div class="hidden lg:block">
-          <p class="text-sm font-semibold text-content" data-test-user-name>
+        <div class="min-w-0 max-w-32 sm:max-w-40">
+          <p
+            class="break-words text-sm font-semibold text-content"
+            data-test-user-name
+          >
             {{this.session.user.name}}
           </p>
 
-          <p class="text-xs text-muted">
+          <p class="break-words text-xs text-muted" data-test-user-role>
             {{t this.roleKey}}
           </p>
         </div>
-
         <Button
           @variant="ghost"
           @size="sm"

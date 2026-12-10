@@ -12,6 +12,7 @@ import Button from 'taskflow/components/ui/button';
 import Icon from 'taskflow/components/ui/icon';
 
 import ProjectCard from 'taskflow/components/projects/project-card';
+import ProjectCreate from 'taskflow/components/projects/project-create';
 
 import {
   PROJECT_STATUSES,
@@ -104,6 +105,7 @@ export default class ProjectList extends Component<ProjectListSignature> {
 
   <template>
     <div class="mt-6">
+      <ProjectCreate />
       <div class="rounded-card border border-border bg-surface p-4">
         <div class="grid items-end gap-4 md:grid-cols-3">
           <Input
