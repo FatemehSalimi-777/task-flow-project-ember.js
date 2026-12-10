@@ -1,5 +1,5 @@
 import { module, test } from 'qunit';
-import { visit, currentURL } from '@ember/test-helpers';
+import { visit, currentURL, click } from '@ember/test-helpers';
 import { setupApplicationTest } from 'taskflow/tests/helpers';
 import MockApiService from 'taskflow/tests/helpers/mock-api';
 import {
@@ -65,5 +65,50 @@ module('Acceptance | application layout', function (hooks) {
     await visit('/');
 
     assert.dom('[data-test-nav]').exists({ count: 9 });
+  });
+  test('it toggles desktop sidebar collapse', async function (assert) {
+    await visit('/');
+
+    assert.dom('[data-test-sidebar-container]').hasClass('md:w-sidebar');
+
+    assert
+      .dom('[data-test-toggle-sidebar]')
+      .hasAttribute('aria-expanded', 'true');
+
+    await click('[data-test-toggle-sidebar]');
+
+    assert
+      .dom('[data-test-sidebar-container]')
+      .hasClass('md:w-sidebar-collapsed');
+
+    assert
+      .dom('[data-test-toggle-sidebar]')
+      .hasAttribute('aria-expanded', 'false');
+
+    await click('[data-test-toggle-sidebar]');
+
+    assert.dom('[data-test-sidebar-container]').hasClass('md:w-sidebar');
+  });
+
+  test('it toggles mobile navigation', async function (assert) {
+    await visit('/');
+
+    assert.dom('[data-test-sidebar-container]').hasClass('hidden');
+
+    await click('[data-test-toggle-mobile]');
+
+    assert.dom('[data-test-sidebar-container]').hasClass('flex');
+
+    assert
+      .dom('[data-test-toggle-mobile]')
+      .hasAttribute('aria-expanded', 'true');
+
+    await click('[data-test-toggle-mobile]');
+
+    assert.dom('[data-test-sidebar-container]').hasClass('hidden');
+
+    assert
+      .dom('[data-test-toggle-mobile]')
+      .hasAttribute('aria-expanded', 'false');
   });
 });
