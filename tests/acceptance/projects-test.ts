@@ -13,6 +13,7 @@ import type {
   EntityMap,
   Project,
   ResourceName,
+  UpdatePayload,
 } from 'taskflow/types/entities';
 
 import { SESSION_STORAGE_KEY } from 'taskflow/types/session';
@@ -75,6 +76,41 @@ class ProjectCreationApi extends MockApiService {
 class FailingProjectCreationApi extends ProjectCreationApi {
   override createRecord(): Promise<Project> {
     return Promise.reject(new Error('Save failed'));
+  }
+}
+
+class ProjectEditingApi extends MockApiService {
+  lastPayload: UpdatePayload<'projects'> | null = null;
+
+  async updateRecord(
+    resource: ResourceName,
+    id: string,
+    payload: UpdatePayload<'projects'>,
+  ): Promise<Project> {
+    if (resource !== 'projects') {
+      throw new Error('Unsupported resource');
+    }
+
+    const projects = await super.findAll('projects');
+
+    const project = projects.find((item) => item.id === id);
+
+    if (!project) {
+      throw new Error('Project not found');
+    }
+
+    this.lastPayload = payload;
+
+    return {
+      ...project,
+      ...payload,
+    };
+  }
+}
+
+class FailingProjectEditingApi extends ProjectEditingApi {
+  override updateRecord(): Promise<Project> {
+    return Promise.reject(new Error('Update failed'));
   }
 }
 
@@ -328,5 +364,136 @@ module('Acceptance | projects', function (hooks) {
     assert.dom('[data-test-user-name]').hasText(MEMBER_USER.name);
 
     assert.dom('[data-test-user-role]').hasText('Member');
+  });
+  test('it opens the edit form with existing project values', async function (assert) {
+    this.owner.register('service:api', ProjectEditingApi);
+
+    await visit('/projects');
+    await click('[data-test-edit-project="p-1"]');
+
+    assert.dom('[data-test-project-edit-form]').exists();
+
+    assert.dom('[data-test-edit-project-name]').hasValue('TaskFlow Platform');
+
+    assert.dom('[data-test-edit-project-status]').hasValue('active');
+
+    assert.dom('[data-test-edit-project-priority]').hasValue('high');
+
+    await fillIn('[data-test-edit-project-name]', 'Unsaved project name');
+
+    await click('[data-test-cancel-project-edit]');
+
+    assert.dom('[data-test-project-edit-form]').doesNotExist();
+
+    assert
+      .dom('[data-test-project-card="p-1"]')
+      .includesText('TaskFlow Platform');
+  });
+
+  test('it updates a project and preserves search filters', async function (assert) {
+    this.owner.register('service:api', ProjectEditingApi);
+
+    await visit('/projects');
+
+    await fillIn('[data-test-project-search]', 'TaskFlow');
+
+    await click('[data-test-edit-project="p-1"]');
+
+    await fillIn('[data-test-edit-project-name]', 'TaskFlow Updated');
+
+    await select('[data-test-edit-project-priority]', 'urgent');
+
+    await click('[data-test-edit-project-submit]');
+
+    assert
+      .dom('[data-test-project-card="p-1"]')
+      .includesText('TaskFlow Updated');
+
+    assert.dom('[data-test-project-card="p-1"]').includesText('Urgent');
+
+    assert.dom('[data-test-project-search]').hasValue('TaskFlow');
+
+    assert.dom('[data-test-project-card]').exists({ count: 1 });
+
+    assert.dom('[data-test-project-edit-success]').exists();
+
+    const api = this.owner.lookup(
+      'service:api',
+    ) as unknown as ProjectEditingApi;
+
+    assert.strictEqual(api.lastPayload?.name, 'TaskFlow Updated');
+
+    assert.false('ownerId' in (api.lastPayload ?? {}));
+
+    assert.false('teamId' in (api.lastPayload ?? {}));
+
+    assert.false('memberIds' in (api.lastPayload ?? {}));
+
+    assert.false('createdAt' in (api.lastPayload ?? {}));
+  });
+
+  test('it validates the edited project name', async function (assert) {
+    this.owner.register('service:api', ProjectEditingApi);
+
+    await visit('/projects');
+    await click('[data-test-edit-project="p-1"]');
+
+    await fillIn('[data-test-edit-project-name]', '');
+
+    await click('[data-test-edit-project-submit]');
+
+    assert.dom('[data-test-project-edit-error]').exists();
+
+    assert.dom('[data-test-project-edit-form]').exists();
+  });
+
+  test('it validates edited project dates', async function (assert) {
+    this.owner.register('service:api', ProjectEditingApi);
+
+    await visit('/projects');
+    await click('[data-test-edit-project="p-1"]');
+
+    await fillIn('[data-test-edit-project-start-date]', '2027-02-01');
+
+    await fillIn('[data-test-edit-project-due-date]', '2027-01-01');
+
+    await click('[data-test-edit-project-submit]');
+
+    assert
+      .dom('[data-test-project-edit-error]')
+      .includesText('Due date cannot be earlier than start date.');
+  });
+
+  test('it handles project update errors', async function (assert) {
+    this.owner.register('service:api', FailingProjectEditingApi);
+
+    await visit('/projects');
+    await click('[data-test-edit-project="p-1"]');
+
+    await fillIn('[data-test-edit-project-name]', 'Updated project');
+
+    await click('[data-test-edit-project-submit]');
+
+    assert
+      .dom('[data-test-project-edit-error]')
+      .includesText('Unable to update the project.');
+
+    assert.dom('[data-test-project-edit-name]').hasValue('Updated project');
+
+    assert
+      .dom('[data-test-project-card="p-1"]')
+      .includesText('TaskFlow Platform');
+  });
+
+  test('it prevents members from editing projects', async function (assert) {
+    localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(MEMBER_USER));
+
+    this.owner.register('service:api', ProjectEditingApi);
+
+    await visit('/projects');
+
+    assert.dom('[data-test-edit-project]').doesNotExist();
+
+    assert.dom('[data-test-project-card]').exists({ count: 2 });
   });
 });

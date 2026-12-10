@@ -3,6 +3,10 @@ import { tracked } from '@glimmer/tracking';
 import { action } from '@ember/object';
 import { service } from '@ember/service';
 import { t } from 'ember-intl';
+import ProjectEdit from 'taskflow/components/projects/project-edit';
+
+import type SessionService from 'taskflow/services/session';
+import type { Project } from 'taskflow/types/entities';
 
 import type IntlService from 'ember-intl/services/intl';
 
@@ -33,6 +37,13 @@ export default class ProjectList extends Component<ProjectListSignature> {
   @tracked status = '';
   @tracked priority = '';
 
+  @service declare session: SessionService;
+
+  @tracked editingProject: Project | null = null;
+  @tracked editSuccess = false;
+
+  @tracked editedProjects = new Map<ProjectListItem, Project>();
+
   get statusOptions(): SelectOption[] {
     return [
       {
@@ -62,7 +73,7 @@ export default class ProjectList extends Component<ProjectListSignature> {
   get filteredProjects(): ProjectListItem[] {
     const query = this.search.trim().toLowerCase();
 
-    return this.args.projects.filter(({ project }) => {
+    return this.projectsWithEdits.filter(({ project }) => {
       const matchesSearch =
         !query ||
         project.name.toLowerCase().includes(query) ||
@@ -79,6 +90,34 @@ export default class ProjectList extends Component<ProjectListSignature> {
 
   get hasFilters(): boolean {
     return Boolean(this.search || this.status || this.priority);
+  }
+
+  get canEdit(): boolean {
+    return this.session.isAdmin || this.session.isManager;
+  }
+
+  get isEditing(): boolean {
+    return this.editingProject !== null;
+  }
+
+  get projectsWithEdits(): ProjectListItem[] {
+    return this.args.projects.map((item): ProjectListItem => {
+      const project = this.editedProjects.get(item);
+
+      if (!project) {
+        return item;
+      }
+
+      return {
+        ...item,
+        project,
+        dueDate: project.dueDate
+          ? new Date(`${project.dueDate}T12:00:00`)
+          : null,
+        statusKey: `projects.status.${project.status}`,
+        priorityKey: `projects.priority.${project.priority}`,
+      };
+    });
   }
 
   @action
@@ -103,9 +142,62 @@ export default class ProjectList extends Component<ProjectListSignature> {
     this.priority = '';
   }
 
+  @action
+  startEdit(project: Project): void {
+    if (!this.canEdit || this.isEditing) {
+      return;
+    }
+
+    this.editSuccess = false;
+    this.editingProject = project;
+  }
+
+  @action
+  cancelEdit(): void {
+    this.editingProject = null;
+  }
+
+  @action
+  handleProjectUpdated(project: Project): void {
+    const editedProjects = new Map<ProjectListItem, Project>();
+
+    for (const item of this.args.projects) {
+      if (item.project.id === project.id) {
+        editedProjects.set(item, project);
+      } else {
+        const previousEdit = this.editedProjects.get(item);
+
+        if (previousEdit) {
+          editedProjects.set(item, previousEdit);
+        }
+      }
+    }
+
+    this.editedProjects = editedProjects;
+    this.editingProject = null;
+    this.editSuccess = true;
+  }
+
   <template>
     <div class="mt-6">
       <ProjectCreate />
+      {{#if this.editSuccess}}
+        <p
+          class="mb-5 text-sm font-medium text-content"
+          role="status"
+          data-test-project-edit-success
+        >
+          {{t "projects.edit.success"}}
+        </p>
+      {{/if}}
+
+      {{#if this.editingProject}}
+        <ProjectEdit
+          @project={{this.editingProject}}
+          @onSaved={{this.handleProjectUpdated}}
+          @onCancel={{this.cancelEdit}}
+        />
+      {{/if}}
       <div class="rounded-card border border-border bg-surface p-4">
         <div class="grid items-end gap-4 md:grid-cols-3">
           <Input
@@ -159,7 +251,12 @@ export default class ProjectList extends Component<ProjectListSignature> {
       {{#if this.filteredProjects.length}}
         <div class="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
           {{#each this.filteredProjects key="project.id" as |item|}}
-            <ProjectCard @item={{item}} />
+            <ProjectCard
+              @item={{item}}
+              @canEdit={{this.canEdit}}
+              @editDisabled={{this.isEditing}}
+              @onEdit={{this.startEdit}}
+            />
           {{/each}}
         </div>
       {{else}}

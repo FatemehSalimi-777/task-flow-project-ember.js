@@ -122,5 +122,9 @@
   "projects.create.save-error": "ایجاد پروژه ناموفق بود.",
   "projects.create.retry": "تلاش مجدد",
   "projects.create.success": "پروژه با موفقیت ایجاد شد.",
-  "projects.create.refresh-error": "پروژه ذخیره شد. برای به‌روزرسانی فهرست، صفحه را مجدداً بارگذاری کنید."
+  "projects.create.refresh-error": "پروژه ذخیره شد. برای به‌روزرسانی فهرست، صفحه را مجدداً بارگذاری کنید.",
+  "projects.edit.title": "ویرایش پروژه",
+  "projects.edit.success": "پروژه با موفقیت به‌روزرسانی شد.",
+  "projects.edit.save-error": "به‌روزرسانی پروژه ناموفق بود.",
+  "projects.edit.assignment-note": "مالک، تیم و اعضای پروژه بدون تغییر باقی می‌مانند."
 }

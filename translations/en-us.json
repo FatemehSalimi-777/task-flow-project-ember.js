@@ -122,5 +122,9 @@
   "projects.create.save-error": "Unable to create the project.",
   "projects.create.retry": "Retry",
   "projects.create.success": "Project created successfully.",
-  "projects.create.refresh-error": "Project saved. Refresh the page to update the list."
+  "projects.create.refresh-error": "Project saved. Refresh the page to update the list.",
+  "projects.edit.title": "Edit Project",
+  "projects.edit.success": "Project updated successfully.",
+  "projects.edit.save-error": "Unable to update the project.",
+  "projects.edit.assignment-note": "Project owner, team and members remain unchanged."
 }

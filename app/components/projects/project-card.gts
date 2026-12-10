@@ -1,5 +1,7 @@
 import type { TOC } from '@ember/component/template-only';
 import { t, formatDate } from 'ember-intl';
+import Button from 'taskflow/components/ui/button';
+import type { Project } from 'taskflow/types/entities';
 
 import Icon from 'taskflow/components/ui/icon';
 
@@ -8,9 +10,11 @@ import type { ProjectListItem } from 'taskflow/types/projects';
 interface ProjectCardSignature {
   Args: {
     item: ProjectListItem;
+    canEdit: boolean;
+    editDisabled: boolean;
+    onEdit: (project: Project) => void;
   };
 }
-
 const ProjectCard: TOC<ProjectCardSignature> = <template>
   <article
     class="flex flex-col rounded-card border border-border bg-surface p-5 shadow-card"
@@ -121,6 +125,20 @@ const ProjectCard: TOC<ProjectCardSignature> = <template>
         {{/if}}
       </div>
     </div>
+    {{#if @canEdit}}
+      <div class="mt-4 flex justify-end border-t border-border pt-4">
+        <Button
+          @variant="outline"
+          @size="sm"
+          @disabled={{@editDisabled}}
+          @onClick={{fn @onEdit @item.project}}
+          data-test-edit-project={{@item.project.id}}
+        >
+          <Icon @name="pencil" @size="sm" />
+          {{t "common.edit"}}
+        </Button>
+      </div>
+    {{/if}}
   </article>
 </template>;
 
