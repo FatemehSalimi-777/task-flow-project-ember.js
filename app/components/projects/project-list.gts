@@ -17,11 +17,15 @@ import Icon from 'taskflow/components/ui/icon';
 
 import ProjectCard from 'taskflow/components/projects/project-card';
 import ProjectCreate from 'taskflow/components/projects/project-create';
+import ProjectLifecycle from 'taskflow/components/projects/project-lifecycle';
 
 import {
   PROJECT_STATUSES,
   PROJECT_PRIORITIES,
   type ProjectListItem,
+  type ProjectLifecycleAction,
+  type ProjectLifecycleRequest,
+  type ProjectLifecycleResult,
 } from 'taskflow/types/projects';
 
 interface ProjectListSignature {
@@ -43,6 +47,12 @@ export default class ProjectList extends Component<ProjectListSignature> {
   @tracked editSuccess = false;
 
   @tracked editedProjects = new Map<ProjectListItem, Project>();
+
+  @tracked lifecycleRequest: ProjectLifecycleRequest | null = null;
+
+  @tracked lifecycleSuccessKey = '';
+
+  @tracked deletedProjectItems = new Set<ProjectListItem>();
 
   get statusOptions(): SelectOption[] {
     return [
@@ -101,23 +111,33 @@ export default class ProjectList extends Component<ProjectListSignature> {
   }
 
   get projectsWithEdits(): ProjectListItem[] {
-    return this.args.projects.map((item): ProjectListItem => {
-      const project = this.editedProjects.get(item);
+    return this.args.projects
+      .filter((item) => !this.deletedProjectItems.has(item))
+      .map((item): ProjectListItem => {
+        const project = this.editedProjects.get(item);
 
-      if (!project) {
-        return item;
-      }
+        if (!project) {
+          return item;
+        }
 
-      return {
-        ...item,
-        project,
-        dueDate: project.dueDate
-          ? new Date(`${project.dueDate}T12:00:00`)
-          : null,
-        statusKey: `projects.status.${project.status}`,
-        priorityKey: `projects.priority.${project.priority}`,
-      };
-    });
+        return {
+          ...item,
+          project,
+          dueDate: project.dueDate
+            ? new Date(`${project.dueDate}T12:00:00`)
+            : null,
+          statusKey: `projects.status.${project.status}`,
+          priorityKey: `projects.priority.${project.priority}`,
+        };
+      });
+  }
+
+  get canDelete(): boolean {
+    return this.session.isAdmin;
+  }
+
+  get hasOpenProjectAction(): boolean {
+    return this.isEditing || this.lifecycleRequest !== null;
   }
 
   @action
@@ -144,7 +164,7 @@ export default class ProjectList extends Component<ProjectListSignature> {
 
   @action
   startEdit(project: Project): void {
-    if (!this.canEdit || this.isEditing) {
+    if (!this.canEdit || this.hasOpenProjectAction) {
       return;
     }
 
@@ -157,8 +177,7 @@ export default class ProjectList extends Component<ProjectListSignature> {
     this.editingProject = null;
   }
 
-  @action
-  handleProjectUpdated(project: Project): void {
+  private applyProjectUpdate(project: Project): void {
     const editedProjects = new Map<ProjectListItem, Project>();
 
     for (const item of this.args.projects) {
@@ -174,8 +193,67 @@ export default class ProjectList extends Component<ProjectListSignature> {
     }
 
     this.editedProjects = editedProjects;
+  }
+
+  @action
+  handleProjectUpdated(project: Project): void {
+    this.applyProjectUpdate(project);
+
     this.editingProject = null;
     this.editSuccess = true;
+  }
+
+  @action
+  startLifecycle(project: Project, operation: ProjectLifecycleAction): void {
+    if (!this.canEdit || this.hasOpenProjectAction) {
+      return;
+    }
+
+    if (
+      operation === 'delete' &&
+      (!this.canDelete || project.status !== 'archived')
+    ) {
+      return;
+    }
+
+    if (
+      (operation === 'archive' && project.status === 'archived') ||
+      (operation === 'restore' && project.status !== 'archived')
+    ) {
+      return;
+    }
+
+    this.lifecycleSuccessKey = '';
+
+    this.lifecycleRequest = {
+      project,
+      action: operation,
+    };
+  }
+
+  @action
+  cancelLifecycle(): void {
+    this.lifecycleRequest = null;
+  }
+
+  @action
+  completeLifecycle(result: ProjectLifecycleResult): void {
+    if (result.action === 'delete') {
+      const deletedItems = new Set(this.deletedProjectItems);
+
+      for (const item of this.args.projects) {
+        if (item.project.id === result.id) {
+          deletedItems.add(item);
+        }
+      }
+
+      this.deletedProjectItems = deletedItems;
+    } else {
+      this.applyProjectUpdate(result.project);
+    }
+
+    this.lifecycleRequest = null;
+    this.lifecycleSuccessKey = `projects.lifecycle.${result.action}-success`;
   }
 
   <template>
@@ -196,6 +274,23 @@ export default class ProjectList extends Component<ProjectListSignature> {
           @project={{this.editingProject}}
           @onSaved={{this.handleProjectUpdated}}
           @onCancel={{this.cancelEdit}}
+        />
+      {{/if}}
+      {{#if this.lifecycleSuccessKey}}
+        <p
+          class="mb-5 text-sm font-medium text-content"
+          role="status"
+          data-test-project-lifecycle-success
+        >
+          {{t this.lifecycleSuccessKey}}
+        </p>
+      {{/if}}
+
+      {{#if this.lifecycleRequest}}
+        <ProjectLifecycle
+          @request={{this.lifecycleRequest}}
+          @onCompleted={{this.completeLifecycle}}
+          @onCancel={{this.cancelLifecycle}}
         />
       {{/if}}
       <div class="rounded-card border border-border bg-surface p-4">
@@ -254,8 +349,10 @@ export default class ProjectList extends Component<ProjectListSignature> {
             <ProjectCard
               @item={{item}}
               @canEdit={{this.canEdit}}
+              @canDelete={{this.canDelete}}
               @editDisabled={{this.isEditing}}
               @onEdit={{this.startEdit}}
+              @onLifecycle={{this.startLifecycle}}
             />
           {{/each}}
         </div>

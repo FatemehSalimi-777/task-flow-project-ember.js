@@ -126,5 +126,17 @@
   "projects.edit.title": "ویرایش پروژه",
   "projects.edit.success": "پروژه با موفقیت به‌روزرسانی شد.",
   "projects.edit.save-error": "به‌روزرسانی پروژه ناموفق بود.",
-  "projects.edit.assignment-note": "مالک، تیم و اعضای پروژه بدون تغییر باقی می‌مانند."
+  "projects.edit.assignment-note": "مالک، تیم و اعضای پروژه بدون تغییر باقی می‌مانند.",
+  "projects.lifecycle.archive": "بایگانی",
+  "projects.lifecycle.restore": "بازیابی",
+  "projects.lifecycle.delete": "حذف پروژه",
+  "projects.lifecycle.archive-description": "آیا پروژه {project} بایگانی شود؟ تمام اطلاعات پروژه حفظ خواهند شد.",
+  "projects.lifecycle.restore-description": "آیا پروژه {project} به وضعیت فعال بازگردد؟",
+  "projects.lifecycle.delete-description": "آیا پروژه {project} برای همیشه حذف شود؟ این عملیات قابل بازگشت نیست.",
+  "projects.lifecycle.archive-success": "پروژه با موفقیت بایگانی شد.",
+  "projects.lifecycle.restore-success": "پروژه با موفقیت بازیابی شد.",
+  "projects.lifecycle.delete-success": "پروژه با موفقیت حذف شد.",
+  "projects.lifecycle.invalid-status": "وضعیت پروژه تغییر کرده است. صفحه را مجدداً بارگذاری کنید.",
+  "projects.lifecycle.has-dependencies": "این پروژه دارای اطلاعات وابسته است و امکان حذف آن وجود ندارد.",
+  "projects.lifecycle.request-error": "انجام عملیات ناموفق بود. لطفاً دوباره تلاش کنید."
 }

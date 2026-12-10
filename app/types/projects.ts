@@ -29,3 +29,20 @@ export const PROJECT_PRIORITIES: readonly Priority[] = [
   'high',
   'urgent',
 ];
+
+export type ProjectLifecycleAction = 'archive' | 'restore' | 'delete';
+
+export interface ProjectLifecycleRequest {
+  project: Project;
+  action: ProjectLifecycleAction;
+}
+
+export type ProjectLifecycleResult =
+  | {
+      action: 'archive' | 'restore';
+      project: Project;
+    }
+  | {
+      action: 'delete';
+      id: string;
+    };

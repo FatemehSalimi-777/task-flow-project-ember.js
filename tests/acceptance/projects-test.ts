@@ -114,6 +114,91 @@ class FailingProjectEditingApi extends ProjectEditingApi {
   }
 }
 
+class ProjectLifecycleApi extends MockApiService {
+  private updated = new Map<string, Project>();
+  private deleted = new Set<string>();
+
+  private async getProjects(): Promise<Project[]> {
+    const projects = await super.findAll('projects');
+
+    const original = projects[0];
+
+    if (!original) {
+      return [];
+    }
+
+    const emptyProject: Project = {
+      ...original,
+      id: 'p-empty',
+      name: 'Empty Project',
+      status: 'archived',
+    };
+
+    return [...projects, emptyProject]
+      .filter((project) => !this.deleted.has(project.id))
+      .map((project) => this.updated.get(project.id) ?? project);
+  }
+
+  override async findAll<K extends ResourceName>(
+    resource: K,
+  ): Promise<EntityMap[K][]> {
+    const overrides: Partial<{
+      [P in ResourceName]: EntityMap[P][];
+    }> = resource === 'projects' ? { projects: await this.getProjects() } : {};
+
+    return overrides[resource] ?? super.findAll(resource);
+  }
+
+  async findRecord(resource: ResourceName, id: string): Promise<Project> {
+    if (resource !== 'projects') {
+      throw new Error('Unsupported resource');
+    }
+
+    const projects = await this.getProjects();
+
+    const project = projects.find((item) => item.id === id);
+
+    if (!project) {
+      throw new Error('Project not found');
+    }
+
+    return project;
+  }
+
+  async updateRecord(
+    resource: ResourceName,
+    id: string,
+    payload: UpdatePayload<'projects'>,
+  ): Promise<Project> {
+    const current = await this.findRecord(resource, id);
+
+    const project = {
+      ...current,
+      ...payload,
+    };
+
+    this.updated.set(id, project);
+
+    return project;
+  }
+
+  deleteRecord(resource: ResourceName, id: string): Promise<void> {
+    if (resource !== 'projects') {
+      return Promise.reject(new Error('Unsupported resource'));
+    }
+
+    this.deleted.add(id);
+
+    return Promise.resolve();
+  }
+}
+
+class FailingProjectLifecycleApi extends ProjectLifecycleApi {
+  override deleteRecord(): Promise<void> {
+    return Promise.reject(new Error('Delete failed'));
+  }
+}
+
 async function fillProjectForm(): Promise<void> {
   await click('[data-test-new-project]');
 
@@ -495,5 +580,147 @@ module('Acceptance | projects', function (hooks) {
     assert.dom('[data-test-edit-project]').doesNotExist();
 
     assert.dom('[data-test-project-card]').exists({ count: 2 });
+  });
+  test('it archives a project and preserves search filters', async function (assert) {
+    this.owner.register('service:api', ProjectLifecycleApi);
+
+    await visit('/projects');
+
+    await fillIn('[data-test-project-search]', 'TaskFlow');
+
+    await click('[data-test-archive-project="p-1"]');
+
+    assert.dom('[data-test-project-lifecycle]').exists();
+
+    await click('[data-test-project-lifecycle-confirm]');
+
+    assert
+      .dom('[data-test-project-card="p-1"] [data-test-project-status]')
+      .hasText('Archived');
+
+    assert.dom('[data-test-project-search]').hasValue('TaskFlow');
+
+    assert.dom('[data-test-restore-project="p-1"]').exists();
+
+    assert.dom('[data-test-project-lifecycle-success]').exists();
+  });
+
+  test('it restores an archived project', async function (assert) {
+    this.owner.register('service:api', ProjectLifecycleApi);
+
+    await visit('/projects');
+
+    await click('[data-test-restore-project="p-empty"]');
+
+    await click('[data-test-project-lifecycle-confirm]');
+
+    assert
+      .dom('[data-test-project-card="p-empty"] [data-test-project-status]')
+      .hasText('Active');
+
+    assert.dom('[data-test-archive-project="p-empty"]').exists();
+
+    assert.dom('[data-test-delete-project="p-empty"]').doesNotExist();
+  });
+
+  test('it deletes an empty archived project after confirmation', async function (assert) {
+    this.owner.register('service:api', ProjectLifecycleApi);
+
+    await visit('/projects');
+
+    await click('[data-test-delete-project="p-empty"]');
+
+    await click('[data-test-project-lifecycle-cancel]');
+
+    assert.dom('[data-test-project-card="p-empty"]').exists();
+
+    await click('[data-test-delete-project="p-empty"]');
+
+    await click('[data-test-project-lifecycle-confirm]');
+
+    assert.dom('[data-test-project-card="p-empty"]').doesNotExist();
+
+    assert.dom('[data-test-project-card]').exists({
+      count: 2,
+    });
+
+    const api = this.owner.lookup('service:api');
+    const projects = await api.findAll('projects');
+
+    assert.false(projects.some((project) => project.id === 'p-empty'));
+  });
+
+  test('it prevents deleting projects with dependent records', async function (assert) {
+    this.owner.register('service:api', ProjectLifecycleApi);
+
+    await visit('/projects');
+
+    await click('[data-test-archive-project="p-2"]');
+    await click('[data-test-project-lifecycle-confirm]');
+
+    await click('[data-test-delete-project="p-2"]');
+    await click('[data-test-project-lifecycle-confirm]');
+
+    assert
+      .dom('[data-test-project-lifecycle-error]')
+      .hasText(
+        'This project contains dependent records and cannot be deleted.',
+      );
+
+    assert.dom('[data-test-project-card="p-2"]').exists();
+
+    const api = this.owner.lookup('service:api');
+    const tasks = await api.findAll('tasks');
+
+    assert.true(tasks.some((task) => task.projectId === 'p-2'));
+  });
+
+  test('it handles project deletion errors', async function (assert) {
+    this.owner.register('service:api', FailingProjectLifecycleApi);
+
+    await visit('/projects');
+
+    await click('[data-test-delete-project="p-empty"]');
+    await click('[data-test-project-lifecycle-confirm]');
+
+    assert.dom('[data-test-project-lifecycle-error]').exists();
+
+    assert.dom('[data-test-project-card="p-empty"]').exists();
+  });
+
+  test('it prevents members from managing project lifecycle', async function (assert) {
+    localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(MEMBER_USER));
+
+    this.owner.register('service:api', ProjectLifecycleApi);
+
+    await visit('/projects');
+
+    assert.dom('[data-test-archive-project]').doesNotExist();
+    assert.dom('[data-test-restore-project]').doesNotExist();
+    assert.dom('[data-test-delete-project]').doesNotExist();
+
+    assert.dom('[data-test-project-card]').exists({
+      count: 3,
+    });
+  });
+
+  test('it allows managers to archive and restore but not delete projects', async function (assert) {
+    localStorage.setItem(
+      SESSION_STORAGE_KEY,
+      JSON.stringify({
+        id: 'u-2',
+        name: 'Ali Mohammadi',
+        email: 'ali@example.com',
+        role: 'manager',
+      }),
+    );
+
+    this.owner.register('service:api', ProjectLifecycleApi);
+
+    await visit('/projects');
+
+    assert.dom('[data-test-archive-project]').exists();
+    assert.dom('[data-test-restore-project]').exists();
+    assert.dom('[data-test-delete-project]').doesNotExist();
   });
 });

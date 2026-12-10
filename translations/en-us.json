@@ -126,5 +126,17 @@
   "projects.edit.title": "Edit Project",
   "projects.edit.success": "Project updated successfully.",
   "projects.edit.save-error": "Unable to update the project.",
-  "projects.edit.assignment-note": "Project owner, team and members remain unchanged."
+  "projects.edit.assignment-note": "Project owner, team and members remain unchanged.",
+  "projects.lifecycle.archive": "Archive",
+  "projects.lifecycle.restore": "Restore",
+  "projects.lifecycle.delete": "Delete Project",
+  "projects.lifecycle.archive-description": "Archive {project}? All project data will be preserved.",
+  "projects.lifecycle.restore-description": "Restore {project} to active status?",
+  "projects.lifecycle.delete-description": "Permanently delete {project}? This action cannot be undone.",
+  "projects.lifecycle.archive-success": "Project archived successfully.",
+  "projects.lifecycle.restore-success": "Project restored successfully.",
+  "projects.lifecycle.delete-success": "Project deleted successfully.",
+  "projects.lifecycle.invalid-status": "The project status has changed. Refresh the page and try again.",
+  "projects.lifecycle.has-dependencies": "This project contains dependent records and cannot be deleted.",
+  "projects.lifecycle.request-error": "Unable to complete the operation. Please try again."
 }

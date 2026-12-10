@@ -1,20 +1,29 @@
 import type { TOC } from '@ember/component/template-only';
 import { t, formatDate } from 'ember-intl';
 import Button from 'taskflow/components/ui/button';
-import type { Project } from 'taskflow/types/entities';
 
 import Icon from 'taskflow/components/ui/icon';
 
+import type { Project } from 'taskflow/types/entities';
 import type { ProjectListItem } from 'taskflow/types/projects';
+import type { ProjectLifecycleAction } from 'taskflow/types/projects';
 
 interface ProjectCardSignature {
   Args: {
     item: ProjectListItem;
     canEdit: boolean;
     editDisabled: boolean;
+    canDelete: boolean;
+
     onEdit: (project: Project) => void;
+    onLifecycle: (project: Project, action: ProjectLifecycleAction) => void;
   };
 }
+
+function isArchived(project: Project): boolean {
+  return project.status === 'archived';
+}
+
 const ProjectCard: TOC<ProjectCardSignature> = <template>
   <article
     class="flex flex-col rounded-card border border-border bg-surface p-5 shadow-card"
@@ -126,7 +135,9 @@ const ProjectCard: TOC<ProjectCardSignature> = <template>
       </div>
     </div>
     {{#if @canEdit}}
-      <div class="mt-4 flex justify-end border-t border-border pt-4">
+      <div
+        class="mt-4 flex flex-wrap justify-end gap-2 border-t border-border pt-4"
+      >
         <Button
           @variant="outline"
           @size="sm"
@@ -137,6 +148,40 @@ const ProjectCard: TOC<ProjectCardSignature> = <template>
           <Icon @name="pencil" @size="sm" />
           {{t "common.edit"}}
         </Button>
+
+        {{#if (isArchived @item.project)}}
+          <Button
+            @variant="outline"
+            @size="sm"
+            @disabled={{@editDisabled}}
+            @onClick={{fn @onLifecycle @item.project "restore"}}
+            data-test-restore-project={{@item.project.id}}
+          >
+            {{t "projects.lifecycle.restore"}}
+          </Button>
+
+          {{#if @canDelete}}
+            <Button
+              @variant="danger"
+              @size="sm"
+              @disabled={{@editDisabled}}
+              @onClick={{fn @onLifecycle @item.project "delete"}}
+              data-test-delete-project={{@item.project.id}}
+            >
+              {{t "common.delete"}}
+            </Button>
+          {{/if}}
+        {{else}}
+          <Button
+            @variant="outline"
+            @size="sm"
+            @disabled={{@editDisabled}}
+            @onClick={{fn @onLifecycle @item.project "archive"}}
+            data-test-archive-project={{@item.project.id}}
+          >
+            {{t "projects.lifecycle.archive"}}
+          </Button>
+        {{/if}}
       </div>
     {{/if}}
   </article>
