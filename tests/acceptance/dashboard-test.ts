@@ -59,5 +59,83 @@ module('Acceptance | dashboard', function (hooks) {
     assert.dom('[data-test-total-tasks]').hasText('0');
     assert.dom('[data-test-project-progress]').doesNotExist();
     assert.dom('[data-test-dashboard-error]').doesNotExist();
+    assert
+      .dom('[data-test-task-list="my-tasks"]')
+      .includesText('No tasks are assigned to you.');
+
+    assert
+      .dom('[data-test-task-list="upcoming-deadlines"]')
+      .includesText('No upcoming deadlines.');
+
+    assert
+      .dom('[data-test-recent-activity]')
+      .includesText('No recent activity.');
+  });
+  test('it displays task status distribution', async function (assert) {
+    this.owner.register('service:api', MockApiService);
+
+    await visit('/');
+
+    assert.dom('[data-test-task-status-chart]').exists();
+
+    assert
+      .dom('[data-test-task-status="todo"] [data-test-status-count]')
+      .hasText('1');
+
+    assert
+      .dom('[data-test-task-status="in-progress"] [data-test-status-count]')
+      .hasText('1');
+
+    assert
+      .dom('[data-test-task-status="review"] [data-test-status-count]')
+      .hasText('1');
+
+    assert
+      .dom('[data-test-task-status="completed"] [data-test-status-count]')
+      .hasText('1');
+  });
+  test('it displays current user tasks and upcoming deadlines', async function (assert) {
+    this.owner.register('service:api', MockApiService);
+
+    await visit('/');
+
+    assert
+      .dom('[data-test-task-list="my-tasks"] [data-test-task-item]')
+      .exists({ count: 1 });
+
+    assert
+      .dom('[data-test-task-list="my-tasks"] [data-test-task-item="t-1"]')
+      .exists();
+
+    assert
+      .dom('[data-test-task-list="upcoming-deadlines"] [data-test-task-item]')
+      .exists({ count: 2 });
+
+    assert
+      .dom(
+        '[data-test-task-list="upcoming-deadlines"] [data-test-task-item="t-3"]',
+      )
+      .exists();
+
+    assert
+      .dom(
+        '[data-test-task-list="upcoming-deadlines"] [data-test-task-item="t-4"]',
+      )
+      .exists();
+  });
+  test('it displays recent activity with resolved entity names', async function (assert) {
+    this.owner.register('service:api', MockApiService);
+
+    await visit('/');
+
+    assert
+      .dom('[data-test-recent-activity] [data-test-activity-item]')
+      .exists({ count: 1 });
+
+    assert.dom('[data-test-activity-item="a-1"]').includesText('Sara Ahmadi');
+
+    assert
+      .dom('[data-test-activity-item="a-1"]')
+      .includesText('TaskFlow Platform');
   });
 });

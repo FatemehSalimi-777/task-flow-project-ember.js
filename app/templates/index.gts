@@ -4,6 +4,10 @@ import { t } from 'ember-intl';
 
 import Icon from 'taskflow/components/ui/icon';
 
+import TaskStatusChart from 'taskflow/components/dashboard/task-status-chart';
+import DashboardTaskList from 'taskflow/components/dashboard/task-list';
+import ActivityFeed from 'taskflow/components/dashboard/activity-feed';
+
 import type { DashboardModel } from 'taskflow/types/dashboard';
 
 interface DashboardSignature {
@@ -182,6 +186,27 @@ const Dashboard: TOC<DashboardSignature> = <template>
             {{t "nav.team"}}
           </LinkTo>
         </section>
+      </div>
+      <div class="mt-6 grid gap-6 xl:grid-cols-2">
+        <TaskStatusChart @items={{@model.statusDistribution}} />
+
+        <ActivityFeed @activities={{@model.recentActivity}} />
+
+        <DashboardTaskList
+          @titleKey="dashboard.my-tasks"
+          @icon="list-checks"
+          @tasks={{@model.myTasks}}
+          @emptyKey="dashboard.no-my-tasks"
+          @testId="my-tasks"
+        />
+
+        <DashboardTaskList
+          @titleKey="dashboard.upcoming-deadlines"
+          @icon="calendar"
+          @tasks={{@model.upcomingDeadlines}}
+          @emptyKey="dashboard.no-upcoming-deadlines"
+          @testId="upcoming-deadlines"
+        />
       </div>
     {{else}}
       <div
