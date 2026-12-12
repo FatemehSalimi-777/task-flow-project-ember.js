@@ -15,7 +15,13 @@ interface KanbanColumnSignature {
     isDropTarget: boolean;
 
     canDragItem: (item: TaskListItem) => boolean;
+
     isDraggingItem: (item: TaskListItem) => boolean;
+
+    isCardDropTarget: (
+      taskId: string,
+      placement: 'before' | 'after',
+    ) => boolean;
 
     onDragStart: (item: TaskListItem, event: DragEvent) => void;
 
@@ -25,7 +31,19 @@ interface KanbanColumnSignature {
 
     onDragLeave: (status: TaskStatus, event: DragEvent) => void;
 
-    onDrop: (status: TaskStatus, event: DragEvent) => void;
+    onDrop: (status: TaskStatus, event: DragEvent) => void | Promise<void>;
+
+    onDragOverCard: (
+      status: TaskStatus,
+      taskId: string,
+      event: DragEvent,
+    ) => void;
+
+    onDropOnCard: (
+      status: TaskStatus,
+      taskId: string,
+      event: DragEvent,
+    ) => void | Promise<void>;
   };
 }
 
@@ -63,13 +81,36 @@ const KanbanColumnComponent: TOC<KanbanColumnSignature> = <template>
 
     <div class="flex flex-1 flex-col gap-3 p-3">
       {{#each @column.tasks key="task.id" as |item|}}
-        <KanbanCard
-          @item={{item}}
-          @canDrag={{@canDragItem item}}
-          @isDragging={{@isDraggingItem item}}
-          @onDragStart={{@onDragStart}}
-          @onDragEnd={{@onDragEnd}}
-        />
+        <div
+          class="relative"
+          data-test-kanban-card-drop-zone={{item.task.id}}
+          {{on "dragover" (fn @onDragOverCard @column.status item.task.id)}}
+          {{on "drop" (fn @onDropOnCard @column.status item.task.id)}}
+        >
+          {{#if (@isCardDropTarget item.task.id "before")}}
+            <div
+              class="pointer-events-none absolute inset-x-0 -top-1.5 h-0.5 rounded-full bg-brand"
+              aria-hidden="true"
+              data-test-kanban-drop-before={{item.task.id}}
+            ></div>
+          {{/if}}
+
+          <KanbanCard
+            @item={{item}}
+            @canDrag={{@canDragItem item}}
+            @isDragging={{@isDraggingItem item}}
+            @onDragStart={{@onDragStart}}
+            @onDragEnd={{@onDragEnd}}
+          />
+
+          {{#if (@isCardDropTarget item.task.id "after")}}
+            <div
+              class="pointer-events-none absolute inset-x-0 -bottom-1.5 h-0.5 rounded-full bg-brand"
+              aria-hidden="true"
+              data-test-kanban-drop-after={{item.task.id}}
+            ></div>
+          {{/if}}
+        </div>
       {{else}}
         <div
           class="flex-center min-h-32 flex-col gap-2 rounded-card border border-dashed border-border p-4 text-center"

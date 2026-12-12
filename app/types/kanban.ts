@@ -12,8 +12,20 @@ export interface KanbanModel extends TasksModel {
   columns: KanbanColumn[];
 }
 
+export type KanbanDropTarget =
+  | {
+      status: TaskStatus;
+      anchorId: null;
+      placement: 'end';
+    }
+  | {
+      status: TaskStatus;
+      anchorId: string;
+      placement: 'before' | 'after';
+    };
+
 export interface KanbanDragState {
   model: KanbanModel;
   taskId: string;
-  targetStatus: TaskStatus | null;
+  target: KanbanDropTarget | null;
 }

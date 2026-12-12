@@ -22,13 +22,14 @@ import type {
   KanbanColumn,
   KanbanModel,
   KanbanDragState,
+  KanbanDropTarget,
 } from 'taskflow/types/kanban';
 
 import type { Task, TaskStatus, UpdatePayload } from 'taskflow/types/entities';
 
 import { buildKanbanColumns } from 'taskflow/utils/kanban-columns';
 
-import { getNextTaskPosition } from 'taskflow/utils/task-position';
+import { planKanbanMove } from 'taskflow/utils/kanban-position';
 
 import { canPerformTaskActionInProject } from 'taskflow/utils/task-permissions';
 
@@ -227,13 +228,30 @@ export default class KanbanBoard extends Component<KanbanBoardSignature> {
 
   @action
   isDropTarget(status: TaskStatus): boolean {
-    return this.activeDrag?.targetStatus === status;
+    return this.activeDrag?.target?.status === status;
   }
 
-  private getDropItem(status: TaskStatus): TaskListItem | null {
+  @action
+  isCardDropTarget(taskId: string, placement: 'before' | 'after'): boolean {
+    const target = this.activeDrag?.target;
+
+    return target?.anchorId === taskId && target.placement === placement;
+  }
+
+  private getDropItem(target: KanbanDropTarget): TaskListItem | null {
     const item = this.draggedItem;
 
-    if (!item || item.task.status === status || !this.canDragItem(item)) {
+    if (!item || !this.canDragItem(item)) {
+      return null;
+    }
+
+    const plan = planKanbanMove(
+      this.allTasks.map((entry) => entry.task),
+      item.task.id,
+      target,
+    );
+
+    if (plan.kind === 'invalid' || plan.kind === 'noop') {
       return null;
     }
 
@@ -304,7 +322,7 @@ export default class KanbanBoard extends Component<KanbanBoardSignature> {
 
   private async persistMove(
     item: TaskListItem,
-    status: TaskStatus,
+    target: KanbanDropTarget,
   ): Promise<void> {
     const userId = this.session.user?.id;
 
@@ -314,28 +332,33 @@ export default class KanbanBoard extends Component<KanbanBoardSignature> {
 
     const model = this.args.model;
     const original = item.task;
-
-    if (original.status === status) {
-      return;
-    }
+    const status = target.status;
 
     this.isMoving = true;
     this.moveErrorKey = '';
     this.moveSuccess = false;
 
     try {
-      // Calculate a provisional position from the current board.
-      const optimisticPosition = getNextTaskPosition(
+      // Calculate the provisional position.
+      const optimisticPlan = planKanbanMove(
         this.allTasks.map((entry) => entry.task),
-        original.projectId,
-        status,
         original.id,
+        target,
       );
 
-      // Move the card immediately, before awaiting the API.
-      this.applyOptimisticMove(item, status, optimisticPosition, model);
+      if (optimisticPlan.kind === 'position-exhausted') {
+        this.moveErrorKey = 'kanban.position-exhausted';
+        return;
+      }
 
-      // Fetch the latest server records.
+      if (optimisticPlan.kind !== 'move') {
+        return;
+      }
+
+      // Update the UI immediately.
+      this.applyOptimisticMove(item, status, optimisticPlan.position, model);
+
+      // Load authoritative API data.
       const [tasks, projects] = await Promise.all([
         this.api.findAll('tasks'),
         this.api.findAll('projects'),
@@ -352,7 +375,7 @@ export default class KanbanBoard extends Component<KanbanBoardSignature> {
         return;
       }
 
-      // Reject stale board data.
+      // Reject stale task data.
       if (
         current.updatedAt !== original.updatedAt ||
         current.projectId !== original.projectId ||
@@ -367,7 +390,6 @@ export default class KanbanBoard extends Component<KanbanBoardSignature> {
         (project) => project.id === current.projectId,
       );
 
-      // Revalidate permissions against the latest project.
       if (
         !canPerformTaskActionInProject(
           this.session.user?.role,
@@ -379,26 +401,31 @@ export default class KanbanBoard extends Component<KanbanBoardSignature> {
         return;
       }
 
-      // Calculate the authoritative position from API data.
-      const position = getNextTaskPosition(
-        tasks,
-        current.projectId,
-        status,
-        current.id,
-      );
+      // Recalculate the position using the latest API records.
+      const confirmedPlan = planKanbanMove(tasks, current.id, target);
 
-      // Correct the provisional position if necessary.
-      if (position !== optimisticPosition) {
-        this.applyOptimisticMove(item, status, position, model);
+      if (confirmedPlan.kind === 'position-exhausted') {
+        this.moveErrorKey = 'kanban.position-exhausted';
+        return;
+      }
+
+      if (confirmedPlan.kind !== 'move') {
+        this.moveErrorKey = 'kanban.move-conflict';
+        return;
+      }
+
+      // Correct the optimistic position if necessary.
+      if (confirmedPlan.position !== optimisticPlan.position) {
+        this.applyOptimisticMove(item, status, confirmedPlan.position, model);
       }
 
       const payload: UpdatePayload<'tasks'> = {
         status,
-        position,
+        position: confirmedPlan.position,
         updatedAt: new Date().toISOString(),
       };
 
-      // Persist the movement.
+      // Persist status and position.
       const savedTask = await this.api.updateRecord(
         'tasks',
         current.id,
@@ -409,7 +436,7 @@ export default class KanbanBoard extends Component<KanbanBoardSignature> {
         return;
       }
 
-      // Commit the confirmed API response to local state.
+      // Commit the actual API response.
       this.applySavedMove(item, savedTask, model);
 
       this.moveSuccess = true;
@@ -419,14 +446,11 @@ export default class KanbanBoard extends Component<KanbanBoardSignature> {
       }
     } finally {
       if (!this.isDestroying && !this.isDestroyed) {
-        // Remove the temporary overlay.
-        // On failure, the last confirmed task becomes visible again.
         this.pendingMoveState = null;
         this.isMoving = false;
       }
     }
   }
-
   @action
   startDrag(item: TaskListItem, event: DragEvent): void {
     const currentItem = this.allTasks.find(
@@ -451,23 +475,44 @@ export default class KanbanBoard extends Component<KanbanBoardSignature> {
     this.dragState = {
       model: this.args.model,
       taskId: currentItem.task.id,
-      targetStatus: null,
+      target: null,
     };
   }
 
-  @action
-  dragOverColumn(status: TaskStatus, event: DragEvent): void {
+  private getCardDropTarget(
+    status: TaskStatus,
+    taskId: string,
+    event: DragEvent,
+  ): KanbanDropTarget | null {
+    const element = event.currentTarget;
+
+    if (!(element instanceof Element)) {
+      return null;
+    }
+
+    const bounds = element.getBoundingClientRect();
+
+    const midpoint = bounds.top + bounds.height / 2;
+
+    return {
+      status,
+      anchorId: taskId,
+      placement: event.clientY < midpoint ? 'before' : 'after',
+    };
+  }
+
+  private dragOverTarget(target: KanbanDropTarget, event: DragEvent): void {
     const state = this.activeDrag;
 
     if (!state) {
       return;
     }
 
-    if (!this.getDropItem(status) || !event.dataTransfer) {
-      if (state.targetStatus !== null) {
+    if (!this.getDropItem(target) || !event.dataTransfer) {
+      if (state.target) {
         this.dragState = {
           ...state,
-          targetStatus: null,
+          target: null,
         };
       }
 
@@ -478,48 +523,32 @@ export default class KanbanBoard extends Component<KanbanBoardSignature> {
 
     event.dataTransfer.dropEffect = 'move';
 
-    if (state.targetStatus !== status) {
+    const previous = state.target;
+
+    if (
+      !previous ||
+      previous.status !== target.status ||
+      previous.anchorId !== target.anchorId ||
+      previous.placement !== target.placement
+    ) {
       this.dragState = {
         ...state,
-        targetStatus: status,
+        target,
       };
     }
   }
 
-  @action
-  dragLeaveColumn(status: TaskStatus, event: DragEvent): void {
-    const state = this.activeDrag;
-
-    if (!state || state.targetStatus !== status) {
-      return;
-    }
-
-    const target = event.currentTarget;
-    const relatedTarget = event.relatedTarget;
-
-    if (
-      target instanceof Element &&
-      relatedTarget instanceof Node &&
-      target.contains(relatedTarget)
-    ) {
-      return;
-    }
-
-    this.dragState = {
-      ...state,
-      targetStatus: null,
-    };
-  }
-
-  @action
-  async dropOnColumn(status: TaskStatus, event: DragEvent): Promise<void> {
+  private async dropOnTarget(
+    target: KanbanDropTarget,
+    event: DragEvent,
+  ): Promise<void> {
     if (!this.activeDrag) {
       return;
     }
 
     event.preventDefault();
 
-    const item = this.getDropItem(status);
+    const item = this.getDropItem(target);
 
     const transferredId = event.dataTransfer?.getData('text/plain');
 
@@ -529,7 +558,85 @@ export default class KanbanBoard extends Component<KanbanBoardSignature> {
       return;
     }
 
-    await this.persistMove(item, status);
+    await this.persistMove(item, target);
+  }
+
+  @action
+  dragOverColumn(status: TaskStatus, event: DragEvent): void {
+    this.dragOverTarget(
+      {
+        status,
+        anchorId: null,
+        placement: 'end',
+      },
+      event,
+    );
+  }
+
+  @action
+  dragOverCard(status: TaskStatus, taskId: string, event: DragEvent): void {
+    event.stopPropagation();
+
+    const target = this.getCardDropTarget(status, taskId, event);
+
+    if (target) {
+      this.dragOverTarget(target, event);
+    }
+  }
+
+  @action
+  dragLeaveColumn(status: TaskStatus, event: DragEvent): void {
+    const state = this.activeDrag;
+
+    if (!state || state.target?.status !== status) {
+      return;
+    }
+
+    const element = event.currentTarget;
+    const relatedTarget = event.relatedTarget;
+
+    if (
+      element instanceof Element &&
+      relatedTarget instanceof Node &&
+      element.contains(relatedTarget)
+    ) {
+      return;
+    }
+
+    this.dragState = {
+      ...state,
+      target: null,
+    };
+  }
+
+  @action
+  async dropOnColumn(status: TaskStatus, event: DragEvent): Promise<void> {
+    await this.dropOnTarget(
+      {
+        status,
+        anchorId: null,
+        placement: 'end',
+      },
+      event,
+    );
+  }
+
+  @action
+  async dropOnCard(
+    status: TaskStatus,
+    taskId: string,
+    event: DragEvent,
+  ): Promise<void> {
+    event.stopPropagation();
+
+    const target = this.getCardDropTarget(status, taskId, event);
+
+    if (!target) {
+      this.dragState = null;
+      return;
+    }
+
+    await this.dropOnTarget(target, event);
   }
 
   @action
@@ -675,11 +782,14 @@ export default class KanbanBoard extends Component<KanbanBoardSignature> {
             @isDropTarget={{this.isDropTarget column.status}}
             @canDragItem={{this.canDragItem}}
             @isDraggingItem={{this.isDraggingItem}}
+            @isCardDropTarget={{this.isCardDropTarget}}
             @onDragStart={{this.startDrag}}
             @onDragEnd={{this.endDrag}}
             @onDragOver={{this.dragOverColumn}}
             @onDragLeave={{this.dragLeaveColumn}}
             @onDrop={{this.dropOnColumn}}
+            @onDragOverCard={{this.dragOverCard}}
+            @onDropOnCard={{this.dropOnCard}}
           />
         {{/each}}
       </div>

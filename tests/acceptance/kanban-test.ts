@@ -89,6 +89,35 @@ async function dispatchDragEvent(
   await settled();
 }
 
+async function dispatchRelativeCardEvent(
+  taskId: string,
+  eventType: 'dragover' | 'drop',
+  placement: 'before' | 'after',
+  dataTransfer: DataTransfer,
+): Promise<void> {
+  const target = find(`[data-test-kanban-card-drop-zone="${taskId}"]`);
+
+  if (!target) {
+    throw new Error(`Card drop zone not found: ${taskId}`);
+  }
+
+  const bounds = target.getBoundingClientRect();
+
+  const clientY =
+    bounds.top + bounds.height * (placement === 'before' ? 0.25 : 0.75);
+
+  target.dispatchEvent(
+    new DragEvent(eventType, {
+      bubbles: true,
+      cancelable: true,
+      dataTransfer,
+      clientY,
+    }),
+  );
+
+  await settled();
+}
+
 module('Acceptance | kanban', function (hooks) {
   setupApplicationTest(hooks);
 
@@ -180,6 +209,20 @@ module('Acceptance | kanban', function (hooks) {
       };
 
       this.updatedTasks.set(id, updated);
+    }
+  }
+
+  class FailingSecondKanbanMoveApi extends KanbanPersistenceApi {
+    override async updateRecord(
+      resource: ResourceName,
+      id: string,
+      payload: UpdatePayload<'tasks'>,
+    ): Promise<Task> {
+      if (this.patchCount > 0) {
+        throw new Error('Second task movement failed');
+      }
+
+      return super.updateRecord(resource, id, payload);
     }
   }
 
@@ -1126,5 +1169,178 @@ module('Acceptance | kanban', function (hooks) {
     assert.deepEqual(restoredTask, original);
 
     assert.strictEqual(api.patchCount, 0);
+  });
+  test('it persists movements before and after another card', async function (assert) {
+    await visit('/kanban');
+
+    const api = this.owner.lookup('service:api');
+
+    if (!(api instanceof KanbanPersistenceApi)) {
+      throw new Error('Unexpected API service');
+    }
+
+    const firstTransfer = new DataTransfer();
+
+    await dispatchDragEvent(
+      '[data-test-kanban-card="t-3"]',
+      'dragstart',
+      firstTransfer,
+    );
+
+    await dispatchRelativeCardEvent('t-2', 'dragover', 'before', firstTransfer);
+
+    assert.dom('[data-test-kanban-drop-before="t-2"]').exists();
+
+    await dispatchRelativeCardEvent('t-2', 'drop', 'before', firstTransfer);
+
+    const columnSelector =
+      '[data-test-kanban-column="in-progress"] [data-test-kanban-card]';
+
+    assert.deepEqual(
+      findAll(columnSelector).map((element) =>
+        element.getAttribute('data-test-kanban-card'),
+      ),
+      ['t-3', 't-2'],
+    );
+
+    const secondTransfer = new DataTransfer();
+
+    await dispatchDragEvent(
+      '[data-test-kanban-card="t-3"]',
+      'dragstart',
+      secondTransfer,
+    );
+
+    await dispatchRelativeCardEvent('t-2', 'dragover', 'after', secondTransfer);
+
+    assert.dom('[data-test-kanban-drop-after="t-2"]').exists();
+
+    await dispatchRelativeCardEvent('t-2', 'drop', 'after', secondTransfer);
+
+    assert.deepEqual(
+      findAll(columnSelector).map((element) =>
+        element.getAttribute('data-test-kanban-card'),
+      ),
+      ['t-2', 't-3'],
+    );
+
+    assert.strictEqual(api.patchCount, 2);
+
+    const tasks = await api.findAll('tasks');
+
+    const moved = tasks.find((task) => task.id === 't-3');
+    const anchor = tasks.find((task) => task.id === 't-2');
+
+    assert.strictEqual(moved?.status, 'in-progress');
+
+    assert.strictEqual(moved?.position, (anchor?.position ?? 0) + 1000);
+
+    await visit('/tasks');
+    await visit('/kanban');
+
+    assert.deepEqual(
+      findAll(columnSelector).map((element) =>
+        element.getAttribute('data-test-kanban-card'),
+      ),
+      ['t-2', 't-3'],
+    );
+  });
+  test('it rejects relative movements against cards from another project', async function (assert) {
+    await visit('/kanban');
+
+    const api = this.owner.lookup('service:api');
+
+    if (!(api instanceof KanbanPersistenceApi)) {
+      throw new Error('Unexpected API service');
+    }
+
+    const transfer = new DataTransfer();
+
+    await dispatchDragEvent(
+      '[data-test-kanban-card="t-3"]',
+      'dragstart',
+      transfer,
+    );
+
+    await dispatchRelativeCardEvent('t-4', 'dragover', 'before', transfer);
+
+    assert.dom('[data-test-kanban-drop-before="t-4"]').doesNotExist();
+
+    await dispatchRelativeCardEvent('t-4', 'drop', 'before', transfer);
+
+    assert
+      .dom('[data-test-kanban-column="todo"] [data-test-kanban-card="t-3"]')
+      .exists();
+
+    assert.strictEqual(api.patchCount, 0);
+
+    assert.dom('[data-test-kanban-move-success]').doesNotExist();
+  });
+  test('it restores the last saved order when reordering fails', async function (assert) {
+    this.owner.register('service:api', FailingSecondKanbanMoveApi);
+
+    await visit('/kanban');
+
+    const api = this.owner.lookup('service:api');
+
+    if (!(api instanceof FailingSecondKanbanMoveApi)) {
+      throw new Error('Unexpected API service');
+    }
+
+    const firstTransfer = new DataTransfer();
+
+    await dispatchDragEvent(
+      '[data-test-kanban-card="t-3"]',
+      'dragstart',
+      firstTransfer,
+    );
+
+    await dispatchDragEvent(
+      '[data-test-kanban-column="in-progress"]',
+      'drop',
+      firstTransfer,
+    );
+
+    assert.dom('[data-test-kanban-move-success]').exists();
+
+    const savedTasks = await api.findAll('tasks');
+
+    const savedTask = savedTasks.find((task) => task.id === 't-3');
+
+    const secondTransfer = new DataTransfer();
+
+    await dispatchDragEvent(
+      '[data-test-kanban-card="t-3"]',
+      'dragstart',
+      secondTransfer,
+    );
+
+    await dispatchRelativeCardEvent(
+      't-2',
+      'dragover',
+      'before',
+      secondTransfer,
+    );
+
+    await dispatchRelativeCardEvent('t-2', 'drop', 'before', secondTransfer);
+
+    assert.dom('[data-test-kanban-move-error]').exists();
+
+    assert.dom('[data-test-kanban-move-success]').doesNotExist();
+
+    assert.deepEqual(
+      findAll(
+        '[data-test-kanban-column="in-progress"] [data-test-kanban-card]',
+      ).map((element) => element.getAttribute('data-test-kanban-card')),
+      ['t-2', 't-3'],
+    );
+
+    const tasks = await api.findAll('tasks');
+
+    const restoredTask = tasks.find((task) => task.id === 't-3');
+
+    assert.deepEqual(restoredTask, savedTask);
+
+    assert.strictEqual(api.patchCount, 1);
   });
 });
