@@ -1,4 +1,5 @@
 import type { TOC } from '@ember/component/template-only';
+import { LinkTo } from '@ember/routing';
 import { t, formatDate } from 'ember-intl';
 
 import Icon from 'taskflow/components/ui/icon';
@@ -143,6 +144,15 @@ const TaskCard: TOC<TaskCardSignature> = <template>
         </span>
       </div>
     </div>
+    <LinkTo
+      @route="task-details"
+      @model={{@item.task.id}}
+      class="mt-4 inline-flex items-center gap-2 text-sm font-medium text-brand hover:underline"
+      data-test-view-task={{@item.task.id}}
+    >
+      <Icon @name="list-checks" @size="sm" />
+      {{t "tasks.details.view"}}
+    </LinkTo>
 
     {{#if @canEdit}}
       <div

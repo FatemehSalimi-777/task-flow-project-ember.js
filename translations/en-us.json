@@ -231,5 +231,16 @@
   "tasks.workflow.mark-completed": "Mark as completed",
   "tasks.workflow.hint": "Changes are applied when you save. Changing status moves the task to the end of its destination column.",
   "tasks.workflow.success": "Task workflow updated successfully.",
-  "tasks.workflow.save-error": "Unable to update the task workflow."
+  "tasks.workflow.save-error": "Unable to update the task workflow.",
+  "tasks.details.title": "Task Details",
+  "tasks.details.view": "View Details",
+  "tasks.details.back": "Back to tasks",
+  "tasks.details.overview": "Task Overview",
+  "tasks.details.description": "Description",
+  "tasks.details.reporter": "Reporter",
+  "tasks.details.comments": "Comments",
+  "tasks.details.no-comments": "No comments yet.",
+  "tasks.details.no-activity": "No activity recorded.",
+  "tasks.details.not-found": "Task not found.",
+  "tasks.details.load-error": "Unable to load task details."
 }

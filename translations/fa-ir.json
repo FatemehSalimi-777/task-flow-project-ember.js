@@ -231,5 +231,16 @@
   "tasks.workflow.mark-completed": "علامت‌گذاری به‌عنوان تکمیل‌شده",
   "tasks.workflow.hint": "تغییرات پس از ذخیره اعمال می‌شوند. تغییر وضعیت، وظیفه را به انتهای ستون مقصد منتقل می‌کند.",
   "tasks.workflow.success": "وضعیت و اولویت وظیفه با موفقیت به‌روزرسانی شدند.",
-  "tasks.workflow.save-error": "به‌روزرسانی وضعیت و اولویت وظیفه ناموفق بود."
+  "tasks.workflow.save-error": "به‌روزرسانی وضعیت و اولویت وظیفه ناموفق بود.",
+  "tasks.details.title": "جزئیات وظیفه",
+  "tasks.details.view": "مشاهده جزئیات",
+  "tasks.details.back": "بازگشت به وظایف",
+  "tasks.details.overview": "نمای کلی وظیفه",
+  "tasks.details.description": "توضیحات",
+  "tasks.details.reporter": "ثبت‌کننده وظیفه",
+  "tasks.details.comments": "دیدگاه‌ها",
+  "tasks.details.no-comments": "هنوز دیدگاهی ثبت نشده است.",
+  "tasks.details.no-activity": "فعالیتی ثبت نشده است.",
+  "tasks.details.not-found": "وظیفه یافت نشد.",
+  "tasks.details.load-error": "دریافت جزئیات وظیفه ناموفق بود."
 }

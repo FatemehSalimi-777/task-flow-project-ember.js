@@ -1658,4 +1658,138 @@ module('Acceptance | tasks', function (hooks) {
 
     assert.strictEqual(current?.status, 'todo');
   });
+  test('it opens task details from the task list', async function (assert) {
+    this.owner.register('service:api', MockApiService);
+
+    await visit('/tasks');
+
+    await click('[data-test-view-task="t-1"]');
+
+    assert.strictEqual(currentURL(), '/tasks/t-1');
+
+    assert
+      .dom('[data-test-task-details-title]')
+      .hasText('Configure application');
+
+    assert.dom('[data-test-task-details-project]').hasText('TaskFlow Platform');
+
+    assert.dom('[data-test-task-details-assignee]').hasText('Sara Ahmadi');
+
+    assert.dom('[data-test-task-details-reporter]').hasText('Sara Ahmadi');
+
+    assert.dom('[data-test-task-details-status]').hasText('Completed');
+
+    assert.dom('[data-test-task-details-priority]').hasText('High');
+
+    await click('[data-test-task-details-back]');
+
+    assert.strictEqual(currentURL(), '/tasks');
+
+    assert.dom('[data-test-task-card]').exists({
+      count: 4,
+    });
+  });
+  test('it only displays comments and activities related to the selected task', async function (assert) {
+    this.owner.register('service:api', TaskDeletionApi);
+
+    await visit('/tasks/t-1');
+
+    assert.dom('[data-test-task-details-comment]').exists({ count: 1 });
+
+    assert
+      .dom('[data-test-task-details-comment="delete-c-1"]')
+      .includesText('Task comment');
+
+    assert.dom('[data-test-task-details-comment="delete-c-2"]').doesNotExist();
+
+    assert.dom('[data-test-task-details-comment-count]').hasText('1');
+
+    assert.dom('[data-test-task-details-activity]').exists({ count: 2 });
+
+    assert.dom('[data-test-task-details-activity="delete-a-1"]').exists();
+
+    assert.dom('[data-test-task-details-activity="delete-a-2"]').exists();
+
+    assert.dom('[data-test-task-details-activity="delete-a-3"]').doesNotExist();
+
+    assert.dom('[data-test-task-details-activity="a-1"]').doesNotExist();
+  });
+  test('it navigates from task details to its project details', async function (assert) {
+    this.owner.register('service:api', MockApiService);
+
+    await visit('/tasks/t-1');
+
+    await click('[data-test-task-details-project]');
+
+    assert.strictEqual(currentURL(), '/projects/p-1');
+
+    assert.dom('[data-test-project-details-name]').hasText('TaskFlow Platform');
+  });
+  test('it handles a missing task', async function (assert) {
+    this.owner.register('service:api', MockApiService);
+
+    await visit('/tasks/invalid-task');
+
+    assert.dom('[data-test-task-details-error]').hasText('Task not found.');
+
+    assert.dom('[data-test-task-details]').doesNotExist();
+
+    assert.dom('[data-test-task-details-back]').exists();
+  });
+  test('it handles task details API errors', async function (assert) {
+    this.owner.register('service:api', FailingApiService);
+
+    await visit('/tasks/t-1');
+
+    assert
+      .dom('[data-test-task-details-error]')
+      .hasText('Unable to load task details.');
+
+    assert.dom('[data-test-task-details]').doesNotExist();
+  });
+  test('it allows members to view task details in Persian', async function (assert) {
+    localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(MEMBER_USER));
+
+    localStorage.setItem(LOCALE_STORAGE_KEY, 'fa-ir');
+
+    this.owner.register('service:api', MockApiService);
+
+    await visit('/tasks');
+
+    assert.dom('[data-test-view-task="t-3"]').exists();
+
+    await click('[data-test-view-task="t-3"]');
+
+    assert.strictEqual(currentURL(), '/tasks/t-3');
+
+    assert.dom('[data-test-task-details]').exists();
+
+    assert.dom('[data-test-task-details-back]').hasText('بازگشت به وظایف');
+
+    assert.strictEqual(document.documentElement.dir, 'rtl');
+  });
+  test('it redirects guests from task details to login', async function (assert) {
+    localStorage.removeItem(SESSION_STORAGE_KEY);
+
+    this.owner.register('service:api', MockApiService);
+
+    await visit('/tasks/t-1');
+
+    assert.strictEqual(currentURL(), '/login');
+
+    assert.dom('[data-test-task-details]').doesNotExist();
+  });
+  test('it displays an empty state when a task has no comments', async function (assert) {
+    this.owner.register('service:api', MockApiService);
+
+    await visit('/tasks/t-3');
+
+    assert.dom('[data-test-task-comments-empty]').hasText('No comments yet.');
+
+    assert.dom('[data-test-task-details-comment-count]').hasText('0');
+
+    assert.dom('[data-test-task-details-comment]').doesNotExist();
+
+    assert.dom('[data-test-task-details-activity]').doesNotExist();
+  });
 });
