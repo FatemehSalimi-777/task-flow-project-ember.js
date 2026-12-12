@@ -1,0 +1,278 @@
+import Component from '@glimmer/component';
+import { tracked } from '@glimmer/tracking';
+import { action } from '@ember/object';
+import { service } from '@ember/service';
+import { t } from 'ember-intl';
+
+import type IntlService from 'ember-intl/services/intl';
+
+import Input from 'taskflow/components/ui/input';
+
+import Select, { type SelectOption } from 'taskflow/components/ui/select';
+
+import Button from 'taskflow/components/ui/button';
+import Icon from 'taskflow/components/ui/icon';
+
+import TaskCard from 'taskflow/components/tasks/task-card';
+
+import {
+  TASK_STATUSES,
+  TASK_PRIORITIES,
+  type TasksModel,
+  type TaskListItem,
+} from 'taskflow/types/tasks';
+
+interface TaskListSignature {
+  Args: {
+    model: TasksModel;
+  };
+}
+
+export default class TaskList extends Component<TaskListSignature> {
+  @service declare intl: IntlService;
+
+  @tracked search = '';
+  @tracked projectId = '';
+  @tracked status = '';
+  @tracked priority = '';
+  @tracked assignee = '';
+
+  get projectOptions(): SelectOption[] {
+    return [
+      {
+        value: '',
+        label: this.intl.t('tasks.all-projects'),
+      },
+      ...this.args.model.projects.map((project) => ({
+        value: project.id,
+        label: project.name,
+      })),
+    ];
+  }
+
+  get statusOptions(): SelectOption[] {
+    return [
+      {
+        value: '',
+        label: this.intl.t('tasks.all-statuses'),
+      },
+      ...TASK_STATUSES.map((status) => ({
+        value: status,
+        label: this.intl.t(`dashboard.status.${status}`),
+      })),
+    ];
+  }
+
+  get priorityOptions(): SelectOption[] {
+    return [
+      {
+        value: '',
+        label: this.intl.t('tasks.all-priorities'),
+      },
+      ...TASK_PRIORITIES.map((priority) => ({
+        value: priority,
+        label: this.intl.t(`projects.priority.${priority}`),
+      })),
+    ];
+  }
+
+  get assigneeOptions(): SelectOption[] {
+    return [
+      {
+        value: '',
+        label: this.intl.t('tasks.all-assignees'),
+      },
+      {
+        value: 'unassigned',
+        label: this.intl.t('tasks.unassigned'),
+      },
+      ...this.args.model.users.map((user) => ({
+        value: `user:${user.id}`,
+        label: user.name,
+      })),
+    ];
+  }
+
+  get filteredTasks(): TaskListItem[] {
+    const query = this.search.trim().toLowerCase();
+
+    return this.args.model.tasks.filter(({ task }) => {
+      const searchableFields = [task.title, task.description, ...task.tags];
+
+      const matchesSearch =
+        !query ||
+        searchableFields.some((value) => value.toLowerCase().includes(query));
+
+      const matchesProject =
+        !this.projectId || task.projectId === this.projectId;
+
+      const matchesStatus = !this.status || task.status === this.status;
+
+      const matchesPriority = !this.priority || task.priority === this.priority;
+
+      const matchesAssignee =
+        !this.assignee ||
+        (this.assignee === 'unassigned'
+          ? task.assigneeId === null
+          : this.assignee === `user:${task.assigneeId}`);
+
+      return (
+        matchesSearch &&
+        matchesProject &&
+        matchesStatus &&
+        matchesPriority &&
+        matchesAssignee
+      );
+    });
+  }
+
+  get hasFilters(): boolean {
+    return Boolean(
+      this.search ||
+      this.projectId ||
+      this.status ||
+      this.priority ||
+      this.assignee,
+    );
+  }
+
+  @action
+  updateSearch(value: string): void {
+    this.search = value;
+  }
+
+  @action
+  updateProject(value: string): void {
+    this.projectId = value;
+  }
+
+  @action
+  updateStatus(value: string): void {
+    this.status = value;
+  }
+
+  @action
+  updatePriority(value: string): void {
+    this.priority = value;
+  }
+
+  @action
+  updateAssignee(value: string): void {
+    this.assignee = value;
+  }
+
+  @action
+  resetFilters(): void {
+    this.search = '';
+    this.projectId = '';
+    this.status = '';
+    this.priority = '';
+    this.assignee = '';
+  }
+
+  <template>
+    <div class="mt-6">
+      <div class="rounded-card border border-border bg-surface p-4">
+        <Input
+          @id="task-search"
+          @type="search"
+          @label={{t "common.search"}}
+          @placeholder={{t "tasks.search-placeholder"}}
+          @value={{this.search}}
+          @onChange={{this.updateSearch}}
+          data-test-task-search
+        />
+
+        <div class="mt-4 grid items-end gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <Select
+            @id="task-project-filter"
+            @label={{t "tasks.project-filter"}}
+            @value={{this.projectId}}
+            @options={{this.projectOptions}}
+            @onChange={{this.updateProject}}
+            data-test-task-project-filter
+          />
+
+          <Select
+            @id="task-status-filter"
+            @label={{t "projects.status"}}
+            @value={{this.status}}
+            @options={{this.statusOptions}}
+            @onChange={{this.updateStatus}}
+            data-test-task-status-filter
+          />
+
+          <Select
+            @id="task-priority-filter"
+            @label={{t "projects.priority"}}
+            @value={{this.priority}}
+            @options={{this.priorityOptions}}
+            @onChange={{this.updatePriority}}
+            data-test-task-priority-filter
+          />
+
+          <Select
+            @id="task-assignee-filter"
+            @label={{t "tasks.assignee-filter"}}
+            @value={{this.assignee}}
+            @options={{this.assigneeOptions}}
+            @onChange={{this.updateAssignee}}
+            data-test-task-assignee-filter
+          />
+        </div>
+      </div>
+
+      <div class="my-5 flex items-center justify-between gap-3">
+        <p class="text-sm text-muted" data-test-task-count>
+          {{t "tasks.result-count" count=this.filteredTasks.length}}
+        </p>
+
+        {{#if this.hasFilters}}
+          <Button
+            @variant="ghost"
+            @size="sm"
+            @onClick={{this.resetFilters}}
+            data-test-reset-task-filters
+          >
+            <Icon @name="x" @size="sm" />
+            {{t "common.reset"}}
+          </Button>
+        {{/if}}
+      </div>
+
+      {{#if this.filteredTasks.length}}
+        <div
+          class="grid gap-5 sm:grid-cols-2 xl:grid-cols-3"
+          data-test-task-list
+        >
+          {{#each this.filteredTasks key="task.id" as |item|}}
+            <TaskCard @item={{item}} />
+          {{/each}}
+        </div>
+      {{else}}
+        <div
+          class="flex-center min-h-64 flex-col gap-4 rounded-card border border-border bg-surface p-6 text-center"
+          data-test-tasks-empty
+        >
+          <div
+            class="flex-center size-14 rounded-full bg-surface-hover text-muted"
+          >
+            <Icon @name="list-checks" @size="xl" />
+          </div>
+
+          <h2 class="font-semibold text-content">
+            {{t "tasks.empty-title"}}
+          </h2>
+
+          <p class="text-sm text-muted">
+            {{#if this.hasFilters}}
+              {{t "tasks.no-filter-results"}}
+            {{else}}
+              {{t "tasks.empty-description"}}
+            {{/if}}
+          </p>
+        </div>
+      {{/if}}
+    </div>
+  </template>
+}
