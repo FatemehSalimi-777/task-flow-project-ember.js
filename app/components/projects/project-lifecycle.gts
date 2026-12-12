@@ -19,6 +19,14 @@ import type {
   ProjectLifecycleResult,
 } from 'taskflow/types/projects';
 
+import {
+  CASCADE_RESOURCES,
+  getProjectDeletionPlan,
+  countProjectDependencies,
+  isSameDeletionPlan,
+  type ProjectDeletionPlan,
+} from 'taskflow/utils/project-cascade-delete';
+
 interface ProjectLifecycleSignature {
   Args: {
     request: ProjectLifecycleRequest;
@@ -33,6 +41,7 @@ export default class ProjectLifecycle extends Component<ProjectLifecycleSignatur
 
   @tracked isSaving = false;
   @tracked errorKey = '';
+  @tracked deletionPlan: ProjectDeletionPlan | null = null;
 
   get canConfirm(): boolean {
     return canPerformProjectAction(
@@ -51,6 +60,85 @@ export default class ProjectLifecycle extends Component<ProjectLifecycleSignatur
 
   get confirmVariant(): 'danger' | 'primary' {
     return this.args.request.action === 'delete' ? 'danger' : 'primary';
+  }
+
+  get isDelete(): boolean {
+    return this.args.request.action === 'delete';
+  }
+
+  get confirmLabelKey(): string {
+    if (!this.isDelete) {
+      return 'common.confirm';
+    }
+
+    return this.deletionPlan
+      ? 'projects.cascade.delete-permanently'
+      : 'projects.cascade.review';
+  }
+
+  get deletionRows(): {
+    labelKey: string;
+    count: number;
+  }[] {
+    const plan = this.deletionPlan;
+
+    if (!plan) {
+      return [];
+    }
+
+    return [
+      {
+        labelKey: 'projects.cascade.project',
+        count: 1,
+      },
+
+      ...CASCADE_RESOURCES.map((resource) => ({
+        labelKey: `projects.cascade.${resource}`,
+        count: plan[resource].length,
+      })),
+    ];
+  }
+
+  get totalDeletionCount(): number {
+    return this.deletionPlan
+      ? 1 + countProjectDependencies(this.deletionPlan)
+      : 0;
+  }
+
+  get canContinueDeletion(): boolean {
+    return this.canConfirm && !this.isDestroying && !this.isDestroyed;
+  }
+
+  private async executeCascadeDelete(
+    projectId: string,
+    plan: ProjectDeletionPlan,
+  ): Promise<void> {
+    for (const resource of CASCADE_RESOURCES) {
+      for (const id of plan[resource]) {
+        if (!this.canContinueDeletion) {
+          throw new Error('Deletion interrupted');
+        }
+
+        await this.api.deleteRecord(resource, id);
+      }
+    }
+
+    const remaining = await getProjectDeletionPlan(this.api, projectId);
+
+    if (countProjectDependencies(remaining) > 0) {
+      throw new Error('Dependent records remain');
+    }
+
+    const current = await this.api.findRecord('projects', projectId);
+
+    if (
+      !this.canContinueDeletion ||
+      !isProjectLifecycleStatusAllowed(current.status, 'delete')
+    ) {
+      throw new Error('Deletion no longer allowed');
+    }
+
+    await this.api.deleteRecord('projects', projectId);
   }
 
   @action
@@ -72,61 +160,58 @@ export default class ProjectLifecycle extends Component<ProjectLifecycleSignatur
     const { project, action: operation } = this.args.request;
 
     let result: ProjectLifecycleResult;
+    let cascadeStarted = false;
 
     try {
       const current = await this.api.findRecord('projects', project.id);
 
-      // const isArchived = current.status === 'archived';
-
       if (!isProjectLifecycleStatusAllowed(current.status, operation)) {
+        this.deletionPlan = null;
         this.errorKey = 'projects.lifecycle.invalid-status';
         return;
       }
 
       if (operation === 'delete') {
-        const [tasks, activityLogs, notifications] = await Promise.all([
-          this.api.findAll('tasks'),
-          this.api.findAll('activityLogs'),
-          this.api.findAll('notifications'),
-        ]);
+        const plan = await getProjectDeletionPlan(this.api, project.id);
 
-        const hasTasks = tasks.some((task) => task.projectId === project.id);
-
-        const hasActivity = activityLogs.some(
-          (activity) =>
-            activity.projectId === project.id ||
-            (activity.entityType === 'project' &&
-              activity.entityId === project.id),
-        );
-
-        const hasNotifications = notifications.some(
-          (notification) =>
-            notification.entityType === 'project' &&
-            notification.entityId === project.id,
-        );
-
-        if (hasTasks || hasActivity || hasNotifications) {
-          this.errorKey = 'projects.lifecycle.has-dependencies';
+        if (!this.canContinueDeletion) {
           return;
         }
-        if (!this.canConfirm) {
+
+        // First confirmation: preview only.
+        if (!this.deletionPlan) {
+          this.deletionPlan = plan;
           return;
         }
-        await this.api.deleteRecord('projects', project.id);
+
+        // Require confirmation again if dependencies changed.
+        if (!isSameDeletionPlan(this.deletionPlan, plan)) {
+          this.deletionPlan = plan;
+          this.errorKey = 'projects.cascade.plan-changed';
+          return;
+        }
+
+        // Second confirmation: permanent deletion.
+        cascadeStarted = true;
+
+        await this.executeCascadeDelete(project.id, plan);
 
         result = {
           action: 'delete',
           id: project.id,
         };
       } else {
+        // Existing archive and restore logic.
         if (!this.canConfirm) {
           return;
         }
+
         const updatedProject = await this.api.updateRecord(
           'projects',
           project.id,
           {
             status: operation === 'archive' ? 'archived' : 'active',
+
             updatedAt: new Date().toISOString(),
           },
         );
@@ -138,7 +223,11 @@ export default class ProjectLifecycle extends Component<ProjectLifecycleSignatur
       }
     } catch {
       if (!this.isDestroying && !this.isDestroyed) {
-        this.errorKey = 'projects.lifecycle.request-error';
+        this.deletionPlan = null;
+
+        this.errorKey = cascadeStarted
+          ? 'projects.cascade.interrupted'
+          : 'projects.lifecycle.request-error';
       }
 
       return;
@@ -185,6 +274,47 @@ export default class ProjectLifecycle extends Component<ProjectLifecycleSignatur
           {{t this.errorKey}}
         </div>
       {{/if}}
+      {{#if this.deletionPlan}}
+        <div
+          class="mt-5 rounded-card border border-border bg-surface-hover p-4"
+          data-test-cascade-preview
+        >
+          <p class="mb-3 text-sm font-semibold text-content">
+            {{t "projects.cascade.summary"}}
+          </p>
+
+          <dl class="divide-y divide-border">
+            {{#each this.deletionRows as |row|}}
+              <div
+                class="flex items-center justify-between gap-3 py-3"
+                data-test-cascade-row={{row.labelKey}}
+              >
+                <dt class="text-sm text-muted">
+                  {{t row.labelKey}}
+                </dt>
+
+                <dd class="font-semibold text-content">
+                  {{row.count}}
+                </dd>
+              </div>
+            {{/each}}
+          </dl>
+
+          <div class="flex justify-between border-t border-border pt-4">
+            <span class="font-semibold text-content">
+              {{t "projects.cascade.total"}}
+            </span>
+
+            <span class="font-bold text-danger" data-test-cascade-total>
+              {{this.totalDeletionCount}}
+            </span>
+          </div>
+
+          <p class="mt-4 text-sm text-danger">
+            {{t "projects.cascade.warning"}}
+          </p>
+        </div>
+      {{/if}}
 
       <div class="mt-5 flex flex-wrap justify-end gap-3">
         <Button
@@ -204,7 +334,7 @@ export default class ProjectLifecycle extends Component<ProjectLifecycleSignatur
             @onClick={{this.confirm}}
             data-test-project-lifecycle-confirm
           >
-            {{t "common.confirm"}}
+            {{t this.confirmLabelKey}}
           </Button>
         {{/if}}
       </div>

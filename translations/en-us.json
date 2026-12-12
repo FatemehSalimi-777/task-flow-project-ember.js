@@ -132,7 +132,7 @@
   "projects.lifecycle.delete": "Delete Project",
   "projects.lifecycle.archive-description": "Archive {project}? All project data will be preserved.",
   "projects.lifecycle.restore-description": "Restore {project} to active status?",
-  "projects.lifecycle.delete-description": "Permanently delete {project}? This action cannot be undone.",
+  "projects.lifecycle.delete-description": "Review and permanently delete {project} and all its related records.",
   "projects.lifecycle.archive-success": "Project archived successfully.",
   "projects.lifecycle.restore-success": "Project restored successfully.",
   "projects.lifecycle.delete-success": "Project deleted successfully.",
@@ -154,5 +154,17 @@
   "projects.details.no-tasks": "No tasks in this project.",
   "projects.details.no-members": "No members in this project.",
   "projects.details.not-found": "Project not found.",
-  "projects.details.load-error": "Unable to load project details."
+  "projects.details.load-error": "Unable to load project details.",
+  "projects.cascade.review": "Review deletion",
+  "projects.cascade.delete-permanently": "Delete permanently",
+  "projects.cascade.summary": "The following records will be permanently deleted:",
+  "projects.cascade.project": "Project",
+  "projects.cascade.tasks": "Tasks",
+  "projects.cascade.comments": "Comments",
+  "projects.cascade.activityLogs": "Activity Logs",
+  "projects.cascade.notifications": "Notifications",
+  "projects.cascade.total": "Total records",
+  "projects.cascade.warning": "This action cannot be undone.",
+  "projects.cascade.plan-changed": "Related records have changed. Review the updated list before confirming.",
+  "projects.cascade.interrupted": "Deletion was interrupted. Some records may already have been deleted. Reload the page and review the remaining records before trying again."
 }

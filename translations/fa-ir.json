@@ -132,7 +132,7 @@
   "projects.lifecycle.delete": "حذف پروژه",
   "projects.lifecycle.archive-description": "آیا پروژه {project} بایگانی شود؟ تمام اطلاعات پروژه حفظ خواهند شد.",
   "projects.lifecycle.restore-description": "آیا پروژه {project} به وضعیت فعال بازگردد؟",
-  "projects.lifecycle.delete-description": "آیا پروژه {project} برای همیشه حذف شود؟ این عملیات قابل بازگشت نیست.",
+  "projects.lifecycle.delete-description": "بررسی و حذف دائمی پروژه {project} و تمام اطلاعات وابسته به آن.",
   "projects.lifecycle.archive-success": "پروژه با موفقیت بایگانی شد.",
   "projects.lifecycle.restore-success": "پروژه با موفقیت بازیابی شد.",
   "projects.lifecycle.delete-success": "پروژه با موفقیت حذف شد.",
@@ -154,5 +154,17 @@
   "projects.details.no-tasks": "هیچ وظیفه‌ای در این پروژه وجود ندارد.",
   "projects.details.no-members": "هیچ عضوی در این پروژه وجود ندارد.",
   "projects.details.not-found": "پروژه یافت نشد.",
-  "projects.details.load-error": "دریافت جزئیات پروژه ناموفق بود."
+  "projects.details.load-error": "دریافت جزئیات پروژه ناموفق بود.",
+  "projects.cascade.review": "بررسی اطلاعات قابل حذف",
+  "projects.cascade.delete-permanently": "حذف دائمی",
+  "projects.cascade.summary": "رکوردهای زیر برای همیشه حذف خواهند شد:",
+  "projects.cascade.project": "پروژه",
+  "projects.cascade.tasks": "وظایف",
+  "projects.cascade.comments": "دیدگاه‌ها",
+  "projects.cascade.activityLogs": "تاریخچه فعالیت‌ها",
+  "projects.cascade.notifications": "اعلان‌ها",
+  "projects.cascade.total": "تعداد کل رکوردها",
+  "projects.cascade.warning": "این عملیات قابل بازگشت نیست.",
+  "projects.cascade.plan-changed": "اطلاعات وابسته تغییر کرده‌اند. پیش از تأیید، فهرست جدید را بررسی کنید.",
+  "projects.cascade.interrupted": "عملیات حذف متوقف شد. ممکن است برخی رکوردها حذف شده باشند. پیش از تلاش مجدد، صفحه را بارگذاری و اطلاعات باقی‌مانده را بررسی کنید."
 }
