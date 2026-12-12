@@ -25,6 +25,10 @@ import {
 
 import type { Task, UpdatePayload } from 'taskflow/types/entities';
 import { getNextTaskPosition } from 'taskflow/utils/task-position';
+import {
+  canPerformTaskAction,
+  isTaskProjectWritable,
+} from 'taskflow/utils/task-permissions';
 
 interface TaskEditSignature {
   Args: {
@@ -70,7 +74,7 @@ export default class TaskEdit extends Component<TaskEditSignature> {
   @tracked errorKey = '';
 
   get canEdit(): boolean {
-    return this.session.isAdmin || this.session.isManager;
+    return canPerformTaskAction(this.session.user?.role, 'edit');
   }
 
   get project() {
@@ -278,7 +282,7 @@ export default class TaskEdit extends Component<TaskEditSignature> {
 
       const project = projects.find((item) => item.id === current.projectId);
 
-      if (!project || project.status === 'archived') {
+      if (!isTaskProjectWritable(project)) {
         this.errorKey = 'tasks.edit.unavailable-project';
         return;
       }

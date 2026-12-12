@@ -17,6 +17,11 @@ import type { Project, User, UpdatePayload } from 'taskflow/types/entities';
 
 import type { TasksModel, TaskListItem } from 'taskflow/types/tasks';
 
+import {
+  canPerformTaskAction,
+  isTaskProjectWritable,
+} from 'taskflow/utils/task-permissions';
+
 interface TaskAssignSignature {
   Args: {
     item: TaskListItem;
@@ -44,7 +49,16 @@ export default class TaskAssign extends Component<TaskAssignSignature> {
   @tracked errorKey = '';
 
   get canAssign(): boolean {
-    return this.session.isAdmin || this.session.isManager;
+    return canPerformTaskAction(this.session.user?.role, 'assign');
+  }
+
+  get isSaveDisabled(): boolean {
+    return (
+      !this.canAssign ||
+      this.isSaving ||
+      !this.hasChanges ||
+      !isTaskProjectWritable(this.project)
+    );
   }
 
   get project(): Project | undefined {
@@ -89,16 +103,6 @@ export default class TaskAssign extends Component<TaskAssignSignature> {
 
   get hasChanges(): boolean {
     return this.assigneeId !== (this.args.item.task.assigneeId ?? '');
-  }
-
-  get isSaveDisabled(): boolean {
-    return (
-      !this.canAssign ||
-      this.isSaving ||
-      !this.hasChanges ||
-      !this.project ||
-      this.project.status === 'archived'
-    );
   }
 
   @action
@@ -167,7 +171,7 @@ export default class TaskAssign extends Component<TaskAssignSignature> {
 
       const project = projects.find((item) => item.id === current.projectId);
 
-      if (!project || project.status === 'archived') {
+      if (!isTaskProjectWritable(project)) {
         this.errorKey = 'tasks.edit.unavailable-project';
         return;
       }

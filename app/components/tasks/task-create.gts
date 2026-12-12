@@ -25,6 +25,10 @@ import {
 
 import type { CreatePayload, Project, User } from 'taskflow/types/entities';
 import { getNextTaskPosition } from 'taskflow/utils/task-position';
+import {
+  canPerformTaskAction,
+  isTaskProjectWritable,
+} from 'taskflow/utils/task-permissions';
 
 interface TaskCreateSignature {
   Args: {
@@ -80,12 +84,12 @@ export default class TaskCreate extends Component<TaskCreateSignature> {
   @tracked draft = createDraft();
 
   get canCreate(): boolean {
-    return this.session.isAdmin || this.session.isManager;
+    return canPerformTaskAction(this.session.user?.role, 'create');
   }
 
   get availableProjects(): Project[] {
-    return this.args.model.projects.filter(
-      (project) => project.status !== 'archived',
+    return this.args.model.projects.filter((project) =>
+      isTaskProjectWritable(project),
     );
   }
 
@@ -273,7 +277,7 @@ export default class TaskCreate extends Component<TaskCreateSignature> {
       }
 
       const project = projects.find(
-        (item) => item.id === projectId && item.status !== 'archived',
+        (item) => item.id === projectId && isTaskProjectWritable(item),
       );
 
       if (!project) {

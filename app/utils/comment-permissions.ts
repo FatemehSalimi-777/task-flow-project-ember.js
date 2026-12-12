@@ -2,11 +2,13 @@ import type { Comment, Project } from 'taskflow/types/entities';
 
 import type { SessionUser } from 'taskflow/types/session';
 
+import { canPerformCommentAction } from 'taskflow/utils/task-permissions';
+
 export function canCreateComment(
   user: SessionUser | null,
   project: Project | null,
 ): boolean {
-  return Boolean(user && project && project.status !== 'archived');
+  return canPerformCommentAction(user, 'create', project);
 }
 
 export function canEditComment(
@@ -14,7 +16,7 @@ export function canEditComment(
   project: Project | null,
   comment: Comment,
 ): boolean {
-  return canCreateComment(user, project) && user?.id === comment.authorId;
+  return canPerformCommentAction(user, 'edit', project, comment);
 }
 
 export function canDeleteComment(
@@ -22,8 +24,5 @@ export function canDeleteComment(
   project: Project | null,
   comment: Comment,
 ): boolean {
-  return (
-    canCreateComment(user, project) &&
-    (user?.id === comment.authorId || user?.role === 'admin')
-  );
+  return canPerformCommentAction(user, 'delete', project, comment);
 }

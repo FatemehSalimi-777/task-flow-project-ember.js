@@ -19,6 +19,10 @@ import {
   isSameTaskDeletionPlan,
   type TaskDeletionPlan,
 } from 'taskflow/utils/task-cascade-delete';
+import {
+  canPerformTaskAction,
+  isTaskProjectWritable,
+} from 'taskflow/utils/task-permissions';
 
 interface TaskDeleteSignature {
   Args: {
@@ -39,7 +43,7 @@ export default class TaskDelete extends Component<TaskDeleteSignature> {
   @tracked requiresReload = false;
 
   get canDelete(): boolean {
-    return this.session.isAdmin;
+    return canPerformTaskAction(this.session.user?.role, 'delete');
   }
 
   get isConfirmDisabled(): boolean {
@@ -109,7 +113,7 @@ export default class TaskDelete extends Component<TaskDeleteSignature> {
 
     const project = projects.find((item) => item.id === current.projectId);
 
-    if (!project || project.status === 'archived') {
+    if (!isTaskProjectWritable(project)) {
       return 'tasks.delete.unavailable-project';
     }
 

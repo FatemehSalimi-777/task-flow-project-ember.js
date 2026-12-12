@@ -24,6 +24,11 @@ import type { Project, UpdatePayload } from 'taskflow/types/entities';
 
 import { getNextTaskPosition } from 'taskflow/utils/task-position';
 
+import {
+  canPerformTaskAction,
+  isTaskProjectWritable,
+} from 'taskflow/utils/task-permissions';
+
 interface TaskWorkflowSignature {
   Args: {
     item: TaskListItem;
@@ -48,7 +53,13 @@ export default class TaskWorkflow extends Component<TaskWorkflowSignature> {
   @tracked errorKey = '';
 
   get canUpdate(): boolean {
-    return this.session.isAdmin || this.session.isManager;
+    return canPerformTaskAction(this.session.user?.role, 'workflow');
+  }
+
+  get isUnavailable(): boolean {
+    return (
+      !this.canUpdate || this.isSaving || !isTaskProjectWritable(this.project)
+    );
   }
 
   get project(): Project | undefined {
@@ -87,15 +98,6 @@ export default class TaskWorkflow extends Component<TaskWorkflowSignature> {
     const task = this.args.item.task;
 
     return this.status !== task.status || this.priority !== task.priority;
-  }
-
-  get isUnavailable(): boolean {
-    return (
-      !this.canUpdate ||
-      this.isSaving ||
-      !this.project ||
-      this.project.status === 'archived'
-    );
   }
 
   get isSaveDisabled(): boolean {
@@ -206,7 +208,7 @@ export default class TaskWorkflow extends Component<TaskWorkflowSignature> {
 
       const project = projects.find((item) => item.id === current.projectId);
 
-      if (!project || project.status === 'archived') {
+      if (!isTaskProjectWritable(project)) {
         this.errorKey = 'tasks.edit.unavailable-project';
         return;
       }

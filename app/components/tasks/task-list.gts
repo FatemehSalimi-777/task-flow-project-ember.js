@@ -22,6 +22,10 @@ import TaskAssign from 'taskflow/components/tasks/task-assign';
 import TaskWorkflow from 'taskflow/components/tasks/task-workflow';
 
 import type SessionService from 'taskflow/services/session';
+import {
+  canPerformTaskActionInProject,
+  type TaskAction,
+} from 'taskflow/utils/task-permissions';
 
 import {
   TASK_STATUSES,
@@ -207,9 +211,6 @@ export default class TaskList extends Component<TaskListSignature> {
       .map((item) => editedItems?.get(item.task.id) ?? item)
       .filter((item) => !deletedIds.has(item.task.id));
   }
-  get canDelete(): boolean {
-    return this.session.isAdmin;
-  }
 
   get isDeleting(): boolean {
     return this.deletingItem !== null;
@@ -280,11 +281,6 @@ export default class TaskList extends Component<TaskListSignature> {
   }
 
   @action
-  canDeleteTask(item: TaskListItem): boolean {
-    return this.canDelete && this.canEditTask(item);
-  }
-
-  @action
   startDelete(item: TaskListItem): void {
     if (!this.canDeleteTask(item) || this.hasOpenTaskAction) {
       return;
@@ -322,21 +318,17 @@ export default class TaskList extends Component<TaskListSignature> {
     this.deleteSuccess = true;
   }
 
-  get canEdit(): boolean {
-    return this.session.isAdmin || this.session.isManager;
-  }
-
   get isEditing(): boolean {
     return this.editingItem !== null;
   }
-
   @action
   canEditTask(item: TaskListItem): boolean {
-    const project = this.args.model.projects.find(
-      (project) => project.id === item.task.projectId,
-    );
+    return this.canPerformItemAction(item, 'edit');
+  }
 
-    return this.canEdit && Boolean(project && project.status !== 'archived');
+  @action
+  canDeleteTask(item: TaskListItem): boolean {
+    return this.canPerformItemAction(item, 'delete');
   }
 
   @action
@@ -382,15 +374,16 @@ export default class TaskList extends Component<TaskListSignature> {
 
   @action
   startAssign(item: TaskListItem): void {
-    if (!this.canEditTask(item) || this.hasOpenTaskAction) {
+    if (!this.canPerformItemAction(item, 'assign') || this.hasOpenTaskAction) {
       return;
     }
 
     this.assignSuccess = false;
     this.editSuccess = false;
     this.deleteSuccess = false;
-    this.assigningItem = item;
     this.workflowSuccess = false;
+
+    this.assigningItem = item;
   }
 
   @action
@@ -408,7 +401,10 @@ export default class TaskList extends Component<TaskListSignature> {
 
   @action
   startWorkflow(item: TaskListItem): void {
-    if (!this.canEditTask(item) || this.hasOpenTaskAction) {
+    if (
+      !this.canPerformItemAction(item, 'workflow') ||
+      this.hasOpenTaskAction
+    ) {
       return;
     }
 
@@ -431,6 +427,21 @@ export default class TaskList extends Component<TaskListSignature> {
 
     this.workflowItem = null;
     this.workflowSuccess = true;
+  }
+
+  private canPerformItemAction(
+    item: TaskListItem,
+    operation: TaskAction,
+  ): boolean {
+    const project = this.args.model.projects.find(
+      (project) => project.id === item.task.projectId,
+    );
+
+    return canPerformTaskActionInProject(
+      this.session.user?.role,
+      operation,
+      project,
+    );
   }
 
   <template>
@@ -584,7 +595,7 @@ export default class TaskList extends Component<TaskListSignature> {
             <TaskCard
               @item={{item}}
               @canEdit={{this.canEditTask item}}
-              @editDisabled={{this.isEditing}}
+              @editDisabled={{this.hasOpenTaskAction}}
               @onEdit={{this.startEdit}}
               @canDelete={{this.canDeleteTask item}}
               @deleteDisabled={{this.hasOpenTaskAction}}

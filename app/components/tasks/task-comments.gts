@@ -31,6 +31,8 @@ import {
   canDeleteComment,
 } from 'taskflow/utils/comment-permissions';
 
+import { isTaskProjectWritable } from 'taskflow/utils/task-permissions';
+
 import {
   COMMENT_CASCADE_RESOURCES,
   getCommentDeletionPlan,
@@ -222,7 +224,7 @@ export default class TaskComments extends Component<TaskCommentsSignature> {
 
     const project = projects.find(
       (item) =>
-        item.id === originalTask.projectId && item.status !== 'archived',
+        item.id === originalTask.projectId && isTaskProjectWritable(item),
     );
 
     if (!task || !project) {
