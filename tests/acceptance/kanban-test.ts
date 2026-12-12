@@ -9,7 +9,9 @@ import {
   find,
   findAll,
   settled,
+  waitUntil,
 } from '@ember/test-helpers';
+
 import { setupApplicationTest } from 'taskflow/tests/helpers';
 
 import MockApiService, {
@@ -185,6 +187,56 @@ module('Acceptance | kanban', function (hooks) {
     override updateRecord(): Promise<Task> {
       return Promise.reject(new Error('Task update failed'));
     }
+  }
+  class DeferredKanbanPersistenceApi extends KanbanPersistenceApi {
+    updateStarted = false;
+
+    private shouldFail = false;
+
+    private releaseUpdate: (() => void) | null = null;
+
+    private readonly updateGate = new Promise<void>((resolve) => {
+      this.releaseUpdate = resolve;
+    });
+
+    completeUpdate(shouldFail = false): void {
+      this.shouldFail = shouldFail;
+      this.releaseUpdate?.();
+    }
+
+    override async updateRecord(
+      resource: ResourceName,
+      id: string,
+      payload: UpdatePayload<'tasks'>,
+    ): Promise<Task> {
+      this.updateStarted = true;
+
+      await this.updateGate;
+
+      if (this.shouldFail) {
+        throw new Error('Deferred task update failed');
+      }
+
+      return super.updateRecord(resource, id, payload);
+    }
+  }
+  function dispatchPendingDrop(
+    selector: string,
+    dataTransfer: DataTransfer,
+  ): void {
+    const target = find(selector);
+
+    if (!target) {
+      throw new Error(`Drop target not found: ${selector}`);
+    }
+
+    target.dispatchEvent(
+      new DragEvent('drop', {
+        bubbles: true,
+        cancelable: true,
+        dataTransfer,
+      }),
+    );
   }
 
   test('it displays tasks in their corresponding workflow columns', async function (assert) {
@@ -883,5 +935,196 @@ module('Acceptance | kanban', function (hooks) {
       movedTask?.position,
       (existingTask?.position ?? 0) + 1000,
     );
+  });
+  test('it moves the card optimistically before the API responds', async function (assert) {
+    this.owner.register('service:api', DeferredKanbanPersistenceApi);
+
+    await visit('/kanban');
+
+    const api = this.owner.lookup('service:api');
+
+    if (!(api instanceof DeferredKanbanPersistenceApi)) {
+      throw new Error('Unexpected API service');
+    }
+
+    const transfer = new DataTransfer();
+
+    await dispatchDragEvent(
+      '[data-test-kanban-card="t-3"]',
+      'dragstart',
+      transfer,
+    );
+
+    await dispatchDragEvent(
+      '[data-test-kanban-column="in-progress"]',
+      'dragover',
+      transfer,
+    );
+
+    try {
+      dispatchPendingDrop('[data-test-kanban-column="in-progress"]', transfer);
+
+      await waitUntil(() => api.updateStarted);
+
+      // The card must move before the PATCH resolves.
+      assert
+        .dom(
+          '[data-test-kanban-column="in-progress"] [data-test-kanban-card="t-3"]',
+        )
+        .exists();
+
+      assert
+        .dom('[data-test-kanban-column="todo"] [data-test-kanban-card="t-3"]')
+        .doesNotExist();
+
+      assert
+        .dom(
+          '[data-test-kanban-column="in-progress"] [data-test-kanban-column-count]',
+        )
+        .hasText('2');
+
+      assert.dom('[data-test-kanban-move-loading]').exists();
+
+      assert.dom('[data-test-kanban-move-success]').doesNotExist();
+
+      assert.dom('[data-test-kanban-card][draggable="true"]').doesNotExist();
+
+      const tasks = await api.findAll('tasks');
+
+      const pendingTask = tasks.find((task) => task.id === 't-3');
+
+      // The server still contains the original status.
+      assert.strictEqual(pendingTask?.status, 'todo');
+
+      assert.strictEqual(api.patchCount, 0);
+    } finally {
+      api.completeUpdate();
+
+      await waitUntil(() => !find('[data-test-kanban-move-loading]'));
+
+      await settled();
+    }
+
+    assert.dom('[data-test-kanban-move-success]').exists();
+
+    assert.dom('[data-test-kanban-move-loading]').doesNotExist();
+
+    assert
+      .dom('[data-test-kanban-card="t-3"]')
+      .hasAttribute('draggable', 'true');
+
+    const savedTasks = await api.findAll('tasks');
+
+    const savedTask = savedTasks.find((task) => task.id === 't-3');
+
+    assert.strictEqual(savedTask?.status, 'in-progress');
+
+    assert.strictEqual(api.patchCount, 1);
+
+    assert
+      .dom(
+        '[data-test-kanban-column="in-progress"] [data-test-kanban-card="t-3"]',
+      )
+      .exists();
+  });
+  test('it rolls back an optimistic movement when the API fails', async function (assert) {
+    this.owner.register('service:api', DeferredKanbanPersistenceApi);
+
+    await visit('/kanban');
+
+    const api = this.owner.lookup('service:api');
+
+    if (!(api instanceof DeferredKanbanPersistenceApi)) {
+      throw new Error('Unexpected API service');
+    }
+
+    const originalTasks = await api.findAll('tasks');
+
+    const original = originalTasks.find((task) => task.id === 't-3');
+
+    const transfer = new DataTransfer();
+
+    await dispatchDragEvent(
+      '[data-test-kanban-card="t-3"]',
+      'dragstart',
+      transfer,
+    );
+
+    await dispatchDragEvent(
+      '[data-test-kanban-column="completed"]',
+      'dragover',
+      transfer,
+    );
+
+    try {
+      dispatchPendingDrop('[data-test-kanban-column="completed"]', transfer);
+
+      await waitUntil(() => api.updateStarted);
+
+      // The optimistic card is already in the destination.
+      assert
+        .dom(
+          '[data-test-kanban-column="completed"] [data-test-kanban-card="t-3"]',
+        )
+        .exists();
+
+      assert
+        .dom('[data-test-kanban-column="todo"] [data-test-kanban-card="t-3"]')
+        .doesNotExist();
+
+      assert.dom('[data-test-kanban-move-loading]').exists();
+
+      assert
+        .dom(
+          '[data-test-kanban-column="completed"] [data-test-kanban-column-count]',
+        )
+        .hasText('2');
+    } finally {
+      // Reject the pending PATCH.
+      api.completeUpdate(true);
+
+      await waitUntil(() => !find('[data-test-kanban-move-loading]'));
+
+      await settled();
+    }
+
+    assert.dom('[data-test-kanban-move-error]').exists();
+
+    assert.dom('[data-test-kanban-move-success]').doesNotExist();
+
+    assert.dom('[data-test-kanban-move-loading]').doesNotExist();
+
+    // The card must return to the original column.
+    assert
+      .dom('[data-test-kanban-column="todo"] [data-test-kanban-card="t-3"]')
+      .exists();
+
+    assert
+      .dom(
+        '[data-test-kanban-column="completed"] [data-test-kanban-card="t-3"]',
+      )
+      .doesNotExist();
+
+    assert
+      .dom('[data-test-kanban-column="todo"] [data-test-kanban-column-count]')
+      .hasText('1');
+
+    assert
+      .dom(
+        '[data-test-kanban-column="completed"] [data-test-kanban-column-count]',
+      )
+      .hasText('1');
+
+    assert
+      .dom('[data-test-kanban-card="t-3"]')
+      .hasAttribute('draggable', 'true');
+
+    const tasks = await api.findAll('tasks');
+
+    const restoredTask = tasks.find((task) => task.id === 't-3');
+
+    assert.deepEqual(restoredTask, original);
+
+    assert.strictEqual(api.patchCount, 0);
   });
 });

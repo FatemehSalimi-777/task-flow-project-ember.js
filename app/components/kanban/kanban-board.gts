@@ -55,18 +55,34 @@ export default class KanbanBoard extends Component<KanbanBoardSignature> {
     items: Map<string, TaskListItem>;
   } | null = null;
 
+  @tracked pendingMoveState: {
+    model: KanbanModel;
+    item: TaskListItem;
+  } | null = null;
+
   @tracked isMoving = false;
   @tracked moveErrorKey = '';
   @tracked moveSuccess = false;
 
   get allTasks(): TaskListItem[] {
-    const state = this.savedMoveState;
+    const savedState = this.savedMoveState;
+    const pendingState = this.pendingMoveState;
 
-    const movedItems = state?.model === this.args.model ? state.items : null;
+    const savedItems =
+      savedState?.model === this.args.model ? savedState.items : null;
 
-    return this.args.model.tasks.map(
-      (item) => movedItems?.get(item.task.id) ?? item,
-    );
+    const pendingItem =
+      pendingState?.model === this.args.model ? pendingState.item : null;
+
+    return this.args.model.tasks.map((item) => {
+      const savedItem = savedItems?.get(item.task.id) ?? item;
+
+      if (pendingItem?.task.id === item.task.id) {
+        return pendingItem;
+      }
+
+      return savedItem;
+    });
   }
 
   get activeDrag(): KanbanDragState | null {
@@ -233,6 +249,30 @@ export default class KanbanBoard extends Component<KanbanBoardSignature> {
     );
   }
 
+  private applyOptimisticMove(
+    item: TaskListItem,
+    status: TaskStatus,
+    position: number,
+    model: KanbanModel,
+  ): void {
+    const optimisticItem: TaskListItem = {
+      ...item,
+
+      task: {
+        ...item.task,
+        status,
+        position,
+      },
+
+      statusKey: `dashboard.status.${status}`,
+    };
+
+    this.pendingMoveState = {
+      model,
+      item: optimisticItem,
+    };
+  }
+
   private applySavedMove(
     item: TaskListItem,
     savedTask: Task,
@@ -275,12 +315,27 @@ export default class KanbanBoard extends Component<KanbanBoardSignature> {
     const model = this.args.model;
     const original = item.task;
 
+    if (original.status === status) {
+      return;
+    }
+
     this.isMoving = true;
     this.moveErrorKey = '';
     this.moveSuccess = false;
 
     try {
-      // Load the latest records before calculating position.
+      // Calculate a provisional position from the current board.
+      const optimisticPosition = getNextTaskPosition(
+        this.allTasks.map((entry) => entry.task),
+        original.projectId,
+        status,
+        original.id,
+      );
+
+      // Move the card immediately, before awaiting the API.
+      this.applyOptimisticMove(item, status, optimisticPosition, model);
+
+      // Fetch the latest server records.
       const [tasks, projects] = await Promise.all([
         this.api.findAll('tasks'),
         this.api.findAll('projects'),
@@ -312,7 +367,7 @@ export default class KanbanBoard extends Component<KanbanBoardSignature> {
         (project) => project.id === current.projectId,
       );
 
-      // Check the latest project state and user role.
+      // Revalidate permissions against the latest project.
       if (
         !canPerformTaskActionInProject(
           this.session.user?.role,
@@ -324,10 +379,7 @@ export default class KanbanBoard extends Component<KanbanBoardSignature> {
         return;
       }
 
-      if (current.status === status) {
-        return;
-      }
-
+      // Calculate the authoritative position from API data.
       const position = getNextTaskPosition(
         tasks,
         current.projectId,
@@ -335,13 +387,18 @@ export default class KanbanBoard extends Component<KanbanBoardSignature> {
         current.id,
       );
 
+      // Correct the provisional position if necessary.
+      if (position !== optimisticPosition) {
+        this.applyOptimisticMove(item, status, position, model);
+      }
+
       const payload: UpdatePayload<'tasks'> = {
         status,
         position,
         updatedAt: new Date().toISOString(),
       };
 
-      // Persist only workflow-related fields.
+      // Persist the movement.
       const savedTask = await this.api.updateRecord(
         'tasks',
         current.id,
@@ -352,7 +409,7 @@ export default class KanbanBoard extends Component<KanbanBoardSignature> {
         return;
       }
 
-      // Update the board using the actual API response.
+      // Commit the confirmed API response to local state.
       this.applySavedMove(item, savedTask, model);
 
       this.moveSuccess = true;
@@ -362,6 +419,9 @@ export default class KanbanBoard extends Component<KanbanBoardSignature> {
       }
     } finally {
       if (!this.isDestroying && !this.isDestroyed) {
+        // Remove the temporary overlay.
+        // On failure, the last confirmed task becomes visible again.
+        this.pendingMoveState = null;
         this.isMoving = false;
       }
     }
