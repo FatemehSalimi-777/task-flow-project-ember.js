@@ -1,4 +1,4 @@
-import { module, test } from 'qunit';
+﻿import { module, test } from 'qunit';
 import {
   visit,
   click,
@@ -688,7 +688,7 @@ module('Acceptance | kanban', function (hooks) {
       .dom('[data-test-kanban-column="todo"] [data-test-kanban-card="t-3"]')
       .exists();
 
-    assert.dom('[data-test-kanban-local-preview]').doesNotExist();
+    assert.dom('[data-test-kanban-move-success]').doesNotExist();
   });
   test('it prevents members from dragging Kanban cards', async function (assert) {
     localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(MEMBER_USER));
@@ -715,7 +715,7 @@ module('Acceptance | kanban', function (hooks) {
       .dom('[data-test-kanban-column="todo"] [data-test-kanban-card="t-3"]')
       .exists();
 
-    assert.dom('[data-test-kanban-local-preview]').doesNotExist();
+    assert.dom('[data-test-kanban-move-success]').doesNotExist();
   });
   test('it prevents dragging tasks from archived or missing projects', async function (assert) {
     this.owner.register('service:api', ArchivedKanbanApi);
@@ -734,7 +734,7 @@ module('Acceptance | kanban', function (hooks) {
 
     assert.dom('[data-test-kanban-card][draggable="true"]').doesNotExist();
 
-    assert.dom('[data-test-kanban-local-preview]').doesNotExist();
+    assert.dom('[data-test-kanban-move-success]').doesNotExist();
   });
   test('it calculates task position using hidden tasks in the destination column', async function (assert) {
     await visit('/kanban');
@@ -802,7 +802,7 @@ module('Acceptance | kanban', function (hooks) {
       .dom('[data-test-kanban-column="todo"] [data-test-kanban-card="t-3"]')
       .exists();
 
-    assert.dom('[data-test-kanban-local-preview]').doesNotExist();
+    assert.dom('[data-test-kanban-move-success]').doesNotExist();
 
     assert
       .dom('[data-test-kanban-card="t-3"]')
@@ -1601,17 +1601,19 @@ module('Acceptance | kanban', function (hooks) {
 
       assert.strictEqual(document.documentElement.lang, 'fa-ir');
 
-      assert.dom('[data-test-page-title]').hasText('برد کانبان');
+      assert.dom('[data-test-page-title]').hasText('Ø¨Ø±Ø¯ Ú©Ø§Ù†Ø¨Ø§Ù†');
 
       assert
         .dom('[data-test-kanban-scroll-region]')
-        .hasAttribute('aria-label', 'برد کانبان گردش کار');
+        .hasAttribute('aria-label', 'Ø¨Ø±Ø¯ Ú©Ø§Ù†Ø¨Ø§Ù† Ú¯Ø±Ø¯Ø´ Ú©Ø§Ø±');
 
       assert.dom('[data-test-kanban-column]').exists({ count: 4 });
 
       assert.dom('[data-test-kanban-card]').exists({ count: 4 });
 
-      assert.dom('#kanban-move-controls-title').hasText('جابه‌جایی وظیفه');
+      assert
+        .dom('#kanban-move-controls-title')
+        .hasText('Ø¬Ø§Ø¨Ù‡â€ŒØ¬Ø§ÛŒÛŒ ÙˆØ¸ÛŒÙÙ‡');
 
       await select('[data-test-language-select]', 'en-us');
 
@@ -1677,5 +1679,218 @@ module('Acceptance | kanban', function (hooks) {
         document.documentElement.dataset.theme = previousTheme;
       }
     }
+  });
+  test('it allows managers to persist Kanban movements', async function (assert) {
+    const api = this.owner.lookup('service:api');
+
+    if (!(api instanceof KanbanPersistenceApi)) {
+      throw new Error('Unexpected API service');
+    }
+
+    const users = await api.findAll('users');
+
+    const manager = users.find((user) => user.role === 'manager');
+
+    if (!manager) {
+      throw new Error('Manager fixture not found');
+    }
+
+    localStorage.setItem(
+      SESSION_STORAGE_KEY,
+      JSON.stringify({
+        id: manager.id,
+        name: manager.name,
+        email: manager.email,
+        role: manager.role,
+      }),
+    );
+
+    await visit('/kanban');
+
+    assert.dom('[data-test-kanban-move-controls]').exists();
+
+    assert
+      .dom('[data-test-kanban-card="t-3"]')
+      .hasAttribute('draggable', 'true');
+
+    await select('[data-test-kanban-move-task]', 't-3');
+
+    await select('[data-test-kanban-move-status]', 'completed');
+
+    await click('[data-test-kanban-move-to-status]');
+
+    assert
+      .dom(
+        '[data-test-kanban-column="completed"] [data-test-kanban-card="t-3"]',
+      )
+      .exists();
+
+    assert.dom('[data-test-kanban-move-success]').exists();
+
+    assert.strictEqual(api.patchCount, 1);
+
+    const tasks = await api.findAll('tasks');
+
+    const task = tasks.find((item) => item.id === 't-3');
+
+    assert.strictEqual(task?.status, 'completed');
+
+    await visit('/tasks');
+    await visit('/kanban');
+
+    assert
+      .dom(
+        '[data-test-kanban-column="completed"] [data-test-kanban-card="t-3"]',
+      )
+      .exists();
+  });
+  test('it does not send API updates for unchanged task movements', async function (assert) {
+    await visit('/kanban');
+
+    const api = this.owner.lookup('service:api');
+
+    if (!(api instanceof KanbanPersistenceApi)) {
+      throw new Error('Unexpected API service');
+    }
+
+    const originalTasks = await api.findAll('tasks');
+
+    await select('[data-test-kanban-move-task]', 't-3');
+
+    assert
+      .dom('[data-test-kanban-move-to-status]')
+      .hasAttribute('aria-disabled', 'true');
+
+    assert
+      .dom('[data-test-kanban-move-earlier]')
+      .hasAttribute('aria-disabled', 'true');
+
+    assert
+      .dom('[data-test-kanban-move-later]')
+      .hasAttribute('aria-disabled', 'true');
+
+    await click('[data-test-kanban-move-to-status]');
+    await click('[data-test-kanban-move-earlier]');
+    await click('[data-test-kanban-move-later]');
+
+    const transfer = new DataTransfer();
+
+    await dispatchDragEvent(
+      '[data-test-kanban-card="t-3"]',
+      'dragstart',
+      transfer,
+    );
+
+    await dispatchDragEvent(
+      '[data-test-kanban-column="todo"]',
+      'drop',
+      transfer,
+    );
+
+    assert.strictEqual(
+      api.patchCount,
+      0,
+      'No PATCH is required when the order is unchanged',
+    );
+
+    assert.deepEqual(await api.findAll('tasks'), originalTasks);
+
+    assert.dom('[data-test-kanban-move-success]').doesNotExist();
+
+    assert.dom('[data-test-kanban-move-error]').doesNotExist();
+  });
+  test('it prevents additional movements while an API update is pending', async function (assert) {
+    this.owner.register('service:api', DeferredKanbanPersistenceApi);
+
+    await visit('/kanban');
+
+    const api = this.owner.lookup('service:api');
+
+    if (!(api instanceof DeferredKanbanPersistenceApi)) {
+      throw new Error('Unexpected API service');
+    }
+
+    await select('[data-test-kanban-move-task]', 't-1');
+
+    await select('[data-test-kanban-move-status]', 'review');
+
+    const transfer = new DataTransfer();
+
+    await dispatchDragEvent(
+      '[data-test-kanban-card="t-3"]',
+      'dragstart',
+      transfer,
+    );
+
+    try {
+      dispatchPendingDrop('[data-test-kanban-column="in-progress"]', transfer);
+
+      await waitUntil(
+        () =>
+          api.updateStarted && Boolean(find('[data-test-kanban-move-loading]')),
+      );
+
+      assert.dom('[data-test-kanban-card][draggable="true"]').doesNotExist();
+
+      assert.dom('[data-test-kanban-move-task]').isDisabled();
+
+      assert.dom('[data-test-kanban-move-status]').isDisabled();
+
+      assert
+        .dom('[data-test-kanban-move-to-status]')
+        .hasAttribute('aria-disabled', 'true');
+
+      const button = find('[data-test-kanban-move-to-status]');
+
+      if (!button) {
+        throw new Error('Movement button not found');
+      }
+
+      // Attempt another movement while saving.
+      button.dispatchEvent(
+        new MouseEvent('click', {
+          bubbles: true,
+          cancelable: true,
+        }),
+      );
+
+      assert.strictEqual(api.patchCount, 0);
+    } finally {
+      api.completeUpdate();
+
+      await waitUntil(() => !find('[data-test-kanban-move-loading]'));
+
+      await settled();
+    }
+
+    assert.strictEqual(
+      api.patchCount,
+      1,
+      'Only the first movement should be persisted',
+    );
+
+    assert
+      .dom(
+        '[data-test-kanban-column="in-progress"] [data-test-kanban-card="t-3"]',
+      )
+      .exists();
+
+    assert
+      .dom(
+        '[data-test-kanban-column="completed"] [data-test-kanban-card="t-1"]',
+      )
+      .exists();
+
+    const tasks = await api.findAll('tasks');
+
+    assert.strictEqual(
+      tasks.find((task) => task.id === 't-1')?.status,
+      'completed',
+    );
+
+    assert.strictEqual(
+      tasks.find((task) => task.id === 't-3')?.status,
+      'in-progress',
+    );
   });
 });
