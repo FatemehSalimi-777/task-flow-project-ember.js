@@ -268,5 +268,14 @@
   "kanban.move-error": "Unable to confirm the task update. Reload the board to verify its saved status.",
   "kanban.move-conflict": "This task has changed since the board was loaded. Reload the board before trying again.",
   "kanban.move-forbidden": "You do not have permission to move this task, or its project is unavailable.",
-  "kanban.position-exhausted": "There is no available position between these tasks. Task positions need to be normalized before reordering."
+  "kanban.position-exhausted": "There is no available position between these tasks. Task positions need to be normalized before reordering.",
+  "kanban.move-controls": "Move task",
+  "kanban.move-controls-hint": "Select a task to change its status or move it earlier or later without dragging.",
+  "kanban.move-task-select": "Task",
+  "kanban.move-task-placeholder": "Select a task",
+  "kanban.move-status-select": "Destination status",
+  "kanban.move-status-placeholder": "Select a status",
+  "kanban.move-to-status": "Move to status",
+  "kanban.move-earlier": "Move earlier",
+  "kanban.move-later": "Move later"
 }

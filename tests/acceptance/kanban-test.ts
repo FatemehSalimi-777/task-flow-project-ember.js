@@ -1,5 +1,4 @@
 import { module, test } from 'qunit';
-
 import {
   visit,
   click,
@@ -10,6 +9,7 @@ import {
   findAll,
   settled,
   waitUntil,
+  focus,
 } from '@ember/test-helpers';
 
 import { setupApplicationTest } from 'taskflow/tests/helpers';
@@ -1342,5 +1342,202 @@ module('Acceptance | kanban', function (hooks) {
     assert.deepEqual(restoredTask, savedTask);
 
     assert.strictEqual(api.patchCount, 1);
+  });
+  test('it moves a task without dragging and preserves focus', async function (assert) {
+    await visit('/kanban');
+
+    assert.dom('[data-test-kanban-move-controls]').exists();
+
+    await select('[data-test-kanban-move-task]', 't-3');
+
+    await select('[data-test-kanban-move-status]', 'in-progress');
+
+    assert
+      .dom('[data-test-kanban-move-to-status]')
+      .hasAttribute('aria-disabled', 'false');
+
+    await focus('[data-test-kanban-move-to-status]');
+
+    await click('[data-test-kanban-move-to-status]');
+
+    assert
+      .dom(
+        '[data-test-kanban-column="in-progress"] [data-test-kanban-card="t-3"]',
+      )
+      .exists();
+
+    assert.dom('[data-test-kanban-move-success]').exists();
+
+    assert.dom('[data-test-kanban-live-status]').hasText(/\S/);
+
+    assert
+      .dom('[data-test-kanban-move-to-status]')
+      .hasAttribute('aria-disabled', 'true');
+
+    assert.strictEqual(
+      document.activeElement,
+      find('[data-test-kanban-move-to-status]'),
+      'Focus remains on the movement button',
+    );
+
+    const api = this.owner.lookup('service:api');
+
+    const tasks = await api.findAll('tasks');
+
+    const task = tasks.find((item) => item.id === 't-3');
+
+    assert.strictEqual(task?.status, 'in-progress');
+  });
+  test('it reorders tasks using earlier and later controls', async function (assert) {
+    await visit('/kanban');
+
+    await select('[data-test-kanban-move-task]', 't-3');
+
+    await select('[data-test-kanban-move-status]', 'in-progress');
+
+    await click('[data-test-kanban-move-to-status]');
+
+    const columnSelector =
+      '[data-test-kanban-column="in-progress"] [data-test-kanban-card]';
+
+    assert.deepEqual(
+      findAll(columnSelector).map((element) =>
+        element.getAttribute('data-test-kanban-card'),
+      ),
+      ['t-2', 't-3'],
+    );
+
+    assert
+      .dom('[data-test-kanban-move-earlier]')
+      .hasAttribute('aria-disabled', 'false');
+
+    assert
+      .dom('[data-test-kanban-move-later]')
+      .hasAttribute('aria-disabled', 'true');
+
+    await click('[data-test-kanban-move-earlier]');
+
+    assert.deepEqual(
+      findAll(columnSelector).map((element) =>
+        element.getAttribute('data-test-kanban-card'),
+      ),
+      ['t-3', 't-2'],
+    );
+
+    assert
+      .dom('[data-test-kanban-move-earlier]')
+      .hasAttribute('aria-disabled', 'true');
+
+    assert
+      .dom('[data-test-kanban-move-later]')
+      .hasAttribute('aria-disabled', 'false');
+
+    await click('[data-test-kanban-move-later]');
+
+    assert.deepEqual(
+      findAll(columnSelector).map((element) =>
+        element.getAttribute('data-test-kanban-card'),
+      ),
+      ['t-2', 't-3'],
+    );
+
+    const api = this.owner.lookup('service:api');
+
+    if (!(api instanceof KanbanPersistenceApi)) {
+      throw new Error('Unexpected API service');
+    }
+
+    assert.strictEqual(api.patchCount, 3);
+
+    await visit('/tasks');
+    await visit('/kanban');
+
+    assert.deepEqual(
+      findAll(columnSelector).map((element) =>
+        element.getAttribute('data-test-kanban-card'),
+      ),
+      ['t-2', 't-3'],
+    );
+  });
+  test('it rolls back accessible movements when the API fails', async function (assert) {
+    this.owner.register('service:api', FailingKanbanPersistenceApi);
+
+    await visit('/kanban');
+
+    await select('[data-test-kanban-move-task]', 't-3');
+
+    await select('[data-test-kanban-move-status]', 'completed');
+
+    await click('[data-test-kanban-move-to-status]');
+
+    assert.dom('[data-test-kanban-move-error]').exists();
+
+    assert.dom('[data-test-kanban-live-error]').hasText(/\S/);
+
+    assert.dom('[data-test-kanban-move-success]').doesNotExist();
+
+    assert
+      .dom('[data-test-kanban-column="todo"] [data-test-kanban-card="t-3"]')
+      .exists();
+
+    assert.dom('[data-test-kanban-move-task]').hasValue('t-3');
+
+    assert
+      .dom('[data-test-kanban-move-to-status]')
+      .hasAttribute('aria-disabled', 'false');
+
+    const api = this.owner.lookup('service:api');
+
+    const tasks = await api.findAll('tasks');
+
+    const task = tasks.find((item) => item.id === 't-3');
+
+    assert.strictEqual(task?.status, 'todo');
+  });
+  test('it hides movement controls for members', async function (assert) {
+    localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(MEMBER_USER));
+
+    await visit('/kanban');
+
+    assert.dom('[data-test-kanban-board]').exists();
+
+    assert.dom('[data-test-kanban-card]').exists({ count: 4 });
+
+    assert.dom('[data-test-kanban-move-controls]').doesNotExist();
+
+    assert.dom('[data-test-kanban-card][draggable="true"]').doesNotExist();
+  });
+  test('it excludes unavailable project tasks from movement controls', async function (assert) {
+    this.owner.register('service:api', ArchivedKanbanApi);
+
+    await visit('/kanban');
+
+    assert.dom('[data-test-kanban-move-controls]').exists();
+
+    assert.dom('[data-test-kanban-card]').exists({ count: 4 });
+
+    assert.dom('[data-test-kanban-move-task]').isDisabled();
+
+    assert.dom('[data-test-kanban-move-status]').isDisabled();
+
+    assert
+      .dom('[data-test-kanban-move-task] option[value="t-3"]')
+      .doesNotExist();
+
+    assert
+      .dom('[data-test-kanban-move-task] option[value="t-4"]')
+      .doesNotExist();
+
+    assert
+      .dom('[data-test-kanban-move-to-status]')
+      .hasAttribute('aria-disabled', 'true');
+
+    assert
+      .dom('[data-test-kanban-move-earlier]')
+      .hasAttribute('aria-disabled', 'true');
+
+    assert
+      .dom('[data-test-kanban-move-later]')
+      .hasAttribute('aria-disabled', 'true');
   });
 });

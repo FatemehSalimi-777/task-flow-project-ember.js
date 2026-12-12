@@ -267,5 +267,14 @@
   "kanban.move-error": "تأیید به‌روزرسانی وظیفه ناموفق بود. برای بررسی وضعیت ذخیره‌شده، برد را مجدداً بارگذاری کنید.",
   "kanban.move-conflict": "اطلاعات این وظیفه تغییر کرده است. پیش از تلاش مجدد، برد را بارگذاری کنید.",
   "kanban.move-forbidden": "شما مجوز جابه‌جایی این وظیفه را ندارید یا پروژه آن در دسترس نیست.",
-  "kanban.position-exhausted": "فضای عددی کافی برای مرتب‌سازی این وظایف وجود ندارد. ابتدا باید موقعیت وظایف نرمال‌سازی شود."
+  "kanban.position-exhausted": "فضای عددی کافی برای مرتب‌سازی این وظایف وجود ندارد. ابتدا باید موقعیت وظایف نرمال‌سازی شود.",
+  "kanban.move-controls": "جابه‌جایی وظیفه",
+  "kanban.move-controls-hint": "برای تغییر وضعیت یا ترتیب وظایف بدون کشیدن کارت، یک وظیفه انتخاب کنید.",
+  "kanban.move-task-select": "وظیفه",
+  "kanban.move-task-placeholder": "انتخاب وظیفه",
+  "kanban.move-status-select": "وضعیت مقصد",
+  "kanban.move-status-placeholder": "انتخاب وضعیت",
+  "kanban.move-to-status": "انتقال به وضعیت مقصد",
+  "kanban.move-earlier": "انتقال به بالاتر",
+  "kanban.move-later": "انتقال به پایین‌تر"
 }

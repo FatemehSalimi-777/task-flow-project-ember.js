@@ -3,6 +3,7 @@ import { tracked } from '@glimmer/tracking';
 import { action } from '@ember/object';
 import { service } from '@ember/service';
 import { t } from 'ember-intl';
+import { on } from '@ember/modifier';
 
 import type IntlService from 'ember-intl/services/intl';
 import type SessionService from 'taskflow/services/session';
@@ -16,7 +17,11 @@ import Select, { type SelectOption } from 'taskflow/components/ui/select';
 
 import KanbanColumnComponent from 'taskflow/components/kanban/kanban-column';
 
-import { TASK_PRIORITIES, type TaskListItem } from 'taskflow/types/tasks';
+import {
+  TASK_PRIORITIES,
+  TASK_STATUSES,
+  type TaskListItem,
+} from 'taskflow/types/tasks';
 
 import type {
   KanbanColumn,
@@ -31,7 +36,10 @@ import { buildKanbanColumns } from 'taskflow/utils/kanban-columns';
 
 import { planKanbanMove } from 'taskflow/utils/kanban-position';
 
-import { canPerformTaskActionInProject } from 'taskflow/utils/task-permissions';
+import {
+  canPerformTaskAction,
+  canPerformTaskActionInProject,
+} from 'taskflow/utils/task-permissions';
 
 interface KanbanBoardSignature {
   Args: {
@@ -48,6 +56,8 @@ export default class KanbanBoard extends Component<KanbanBoardSignature> {
   @tracked projectId = '';
   @tracked priority = '';
   @tracked assignee = '';
+  @tracked moveTaskId = '';
+  @tracked moveStatus = '';
 
   @tracked dragState: KanbanDragState | null = null;
 
@@ -204,12 +214,133 @@ export default class KanbanBoard extends Component<KanbanBoardSignature> {
     return buildKanbanColumns(this.filteredTasks);
   }
 
-  @action
-  canDragItem(item: TaskListItem): boolean {
-    if (this.isMoving) {
-      return false;
+  get showMoveControls(): boolean {
+    return canPerformTaskAction(this.session.user?.role, 'workflow');
+  }
+
+  get movableTasks(): TaskListItem[] {
+    return this.filteredTasks.filter((item) =>
+      this.hasItemWorkflowPermission(item),
+    );
+  }
+
+  get moveTaskOptions(): SelectOption[] {
+    return this.movableTasks.map((item) => ({
+      value: item.task.id,
+      label: `${item.task.title} — ${
+        item.projectName ?? this.intl.t('tasks.unknown-project')
+      }`,
+    }));
+  }
+
+  get moveStatusOptions(): SelectOption[] {
+    return TASK_STATUSES.map((status) => ({
+      value: status,
+      label: this.intl.t(`dashboard.status.${status}`),
+    }));
+  }
+
+  get selectedMoveItem(): TaskListItem | null {
+    return (
+      this.movableTasks.find((item) => item.task.id === this.moveTaskId) ?? null
+    );
+  }
+
+  get selectedMoveTaskId(): string {
+    return this.selectedMoveItem?.task.id ?? '';
+  }
+
+  get moveDestinationStatus(): string {
+    const item = this.selectedMoveItem;
+
+    return item ? this.moveStatus || item.task.status : '';
+  }
+
+  get isMoveTaskDisabled(): boolean {
+    return this.isMoving || this.movableTasks.length === 0;
+  }
+
+  get isMoveStatusDisabled(): boolean {
+    return this.isMoving || !this.selectedMoveItem;
+  }
+
+  get statusMoveTarget(): KanbanDropTarget | null {
+    const item = this.selectedMoveItem;
+
+    const status = TASK_STATUSES.find(
+      (value) => value === this.moveDestinationStatus,
+    );
+
+    if (
+      !item ||
+      !status ||
+      !this.canDragItem(item) ||
+      status === item.task.status
+    ) {
+      return null;
     }
 
+    return {
+      status,
+      anchorId: null,
+      placement: 'end',
+    };
+  }
+
+  private getRelativeMoveTarget(
+    placement: 'before' | 'after',
+  ): KanbanDropTarget | null {
+    const item = this.selectedMoveItem;
+
+    if (!item || !this.canDragItem(item)) {
+      return null;
+    }
+
+    const column = this.columns.find(
+      (entry) => entry.status === item.task.status,
+    );
+
+    if (!column) {
+      return null;
+    }
+
+    const siblings = column.tasks.filter(
+      (entry) => entry.task.projectId === item.task.projectId,
+    );
+
+    const currentIndex = siblings.findIndex(
+      (entry) => entry.task.id === item.task.id,
+    );
+
+    if (currentIndex === -1) {
+      return null;
+    }
+
+    const anchorIndex =
+      placement === 'before' ? currentIndex - 1 : currentIndex + 1;
+
+    const anchor = siblings[anchorIndex];
+
+    if (!anchor) {
+      return null;
+    }
+
+    return {
+      status: item.task.status,
+      anchorId: anchor.task.id,
+      placement,
+    };
+  }
+
+  get earlierMoveTarget(): KanbanDropTarget | null {
+    return this.getRelativeMoveTarget('before');
+  }
+
+  get laterMoveTarget(): KanbanDropTarget | null {
+    return this.getRelativeMoveTarget('after');
+  }
+
+  private hasItemWorkflowPermission(item: TaskListItem): boolean {
     const project = this.args.model.projects.find(
       (project) => project.id === item.task.projectId,
     );
@@ -219,6 +350,11 @@ export default class KanbanBoard extends Component<KanbanBoardSignature> {
       'workflow',
       project,
     );
+  }
+
+  @action
+  canDragItem(item: TaskListItem): boolean {
+    return !this.isMoving && this.hasItemWorkflowPermission(item);
   }
 
   @action
@@ -643,6 +779,53 @@ export default class KanbanBoard extends Component<KanbanBoardSignature> {
   endDrag(): void {
     this.dragState = null;
   }
+  @action
+  updateMoveTask(value: string): void {
+    if (this.isMoving) {
+      return;
+    }
+
+    this.moveTaskId = value;
+    this.moveStatus = '';
+  }
+
+  @action
+  updateMoveStatus(value: string): void {
+    if (this.isMoving) {
+      return;
+    }
+
+    this.moveStatus = value;
+  }
+
+  private async moveWithoutDrag(
+    target: KanbanDropTarget | null,
+  ): Promise<void> {
+    const item = this.selectedMoveItem;
+
+    if (!target || !item || !this.canDragItem(item)) {
+      return;
+    }
+
+    this.dragState = null;
+
+    await this.persistMove(item, target);
+  }
+
+  @action
+  async moveSelectedToStatus(): Promise<void> {
+    await this.moveWithoutDrag(this.statusMoveTarget);
+  }
+
+  @action
+  async moveSelectedEarlier(): Promise<void> {
+    await this.moveWithoutDrag(this.earlierMoveTarget);
+  }
+
+  @action
+  async moveSelectedLater(): Promise<void> {
+    await this.moveWithoutDrag(this.laterMoveTarget);
+  }
 
   @action
   updateSearch(value: string): void {
@@ -734,12 +917,110 @@ export default class KanbanBoard extends Component<KanbanBoardSignature> {
             {{t "common.reset"}}
           </Button>
         {{/if}}
+      </div>{{#if this.showMoveControls}}
+        <section
+          class="mb-5 rounded-card border border-border bg-surface p-4"
+          aria-labelledby="kanban-move-controls-title"
+          data-test-kanban-move-controls
+        >
+          <h2
+            id="kanban-move-controls-title"
+            class="font-semibold text-content"
+          >
+            {{t "kanban.move-controls"}}
+          </h2>
+
+          <p class="mt-1 text-sm text-muted">
+            {{t "kanban.move-controls-hint"}}
+          </p>
+
+          <div class="mt-4 grid gap-4 sm:grid-cols-2">
+            <Select
+              @id="kanban-move-task"
+              @label={{t "kanban.move-task-select"}}
+              @placeholder={{t "kanban.move-task-placeholder"}}
+              @value={{this.selectedMoveTaskId}}
+              @options={{this.moveTaskOptions}}
+              @onChange={{this.updateMoveTask}}
+              @disabled={{this.isMoveTaskDisabled}}
+              data-test-kanban-move-task
+            />
+
+            <Select
+              @id="kanban-move-status"
+              @label={{t "kanban.move-status-select"}}
+              @placeholder={{t "kanban.move-status-placeholder"}}
+              @value={{this.moveDestinationStatus}}
+              @options={{this.moveStatusOptions}}
+              @onChange={{this.updateMoveStatus}}
+              @disabled={{this.isMoveStatusDisabled}}
+              data-test-kanban-move-status
+            />
+          </div>
+
+          <div class="mt-4 flex flex-wrap gap-2">
+            <button
+              type="button"
+              class="inline-flex min-h-11 items-center justify-center gap-2 rounded-button bg-brand px-4 py-2 text-sm font-medium text-on-brand hover:bg-brand-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
+              aria-disabled={{if this.statusMoveTarget "false" "true"}}
+              data-test-kanban-move-to-status
+              {{on "click" this.moveSelectedToStatus}}
+            >
+              {{t "kanban.move-to-status"}}
+            </button>
+
+            <button
+              type="button"
+              class="inline-flex min-h-11 items-center justify-center gap-2 rounded-button border border-border px-4 py-2 text-sm font-medium text-content hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
+              aria-disabled={{if this.earlierMoveTarget "false" "true"}}
+              data-test-kanban-move-earlier
+              {{on "click" this.moveSelectedEarlier}}
+            >
+              <span aria-hidden="true">↑</span>
+              {{t "kanban.move-earlier"}}
+            </button>
+
+            <button
+              type="button"
+              class="inline-flex min-h-11 items-center justify-center gap-2 rounded-button border border-border px-4 py-2 text-sm font-medium text-content hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
+              aria-disabled={{if this.laterMoveTarget "false" "true"}}
+              data-test-kanban-move-later
+              {{on "click" this.moveSelectedLater}}
+            >
+              <span aria-hidden="true">↓</span>
+              {{t "kanban.move-later"}}
+            </button>
+          </div>
+        </section>
+      {{/if}}
+      <div
+        class="sr-only"
+        role="status"
+        aria-live="polite"
+        aria-atomic="true"
+        data-test-kanban-live-status
+      >
+        {{#if this.isMoving}}
+          {{t "kanban.move-saving"}}
+        {{else if this.moveSuccess}}
+          {{t "kanban.move-success"}}
+        {{/if}}
+      </div>
+
+      <div
+        class="sr-only"
+        role="alert"
+        aria-atomic="true"
+        data-test-kanban-live-error
+      >
+        {{#if this.moveErrorKey}}
+          {{t this.moveErrorKey}}
+        {{/if}}
       </div>
 
       {{#if this.isMoving}}
         <div
           class="mb-4 flex items-center gap-3 rounded-input border border-border bg-surface-hover p-3 text-sm text-content"
-          role="status"
           data-test-kanban-move-loading
         >
           <span
@@ -752,7 +1033,6 @@ export default class KanbanBoard extends Component<KanbanBoardSignature> {
       {{else if this.moveErrorKey}}
         <div
           class="mb-4 rounded-input border border-danger bg-danger-soft p-3 text-sm text-danger"
-          role="alert"
           data-test-kanban-move-error
         >
           {{t this.moveErrorKey}}
@@ -760,7 +1040,6 @@ export default class KanbanBoard extends Component<KanbanBoardSignature> {
       {{else if this.moveSuccess}}
         <p
           class="mb-4 text-sm font-medium text-content"
-          role="status"
           data-test-kanban-move-success
         >
           {{t "kanban.move-success"}}
