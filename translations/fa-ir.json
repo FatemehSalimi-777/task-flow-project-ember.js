@@ -242,5 +242,21 @@
   "tasks.details.no-comments": "هنوز دیدگاهی ثبت نشده است.",
   "tasks.details.no-activity": "فعالیتی ثبت نشده است.",
   "tasks.details.not-found": "وظیفه یافت نشد.",
-  "tasks.details.load-error": "دریافت جزئیات وظیفه ناموفق بود."
+  "tasks.details.load-error": "دریافت جزئیات وظیفه ناموفق بود.",
+  "tasks.comments.single": "دیدگاه",
+  "tasks.comments.body": "افزودن دیدگاه",
+  "tasks.comments.placeholder": "دیدگاه خود را بنویسید...",
+  "tasks.comments.post": "ثبت دیدگاه",
+  "tasks.comments.edit-title": "ویرایش دیدگاه",
+  "tasks.comments.delete-title": "حذف دیدگاه",
+  "tasks.comments.invalid-body": "دیدگاه باید بین ۱ تا ۲۰۰۰ کاراکتر باشد.",
+  "tasks.comments.created": "دیدگاه با موفقیت ثبت شد.",
+  "tasks.comments.updated": "دیدگاه با موفقیت به‌روزرسانی شد.",
+  "tasks.comments.deleted": "دیدگاه با موفقیت حذف شد.",
+  "tasks.comments.save-error": "ذخیره دیدگاه ناموفق بود.",
+  "tasks.comments.delete-error": "حذف دیدگاه ناموفق بود.",
+  "tasks.comments.conflict": "دیدگاه حذف شده یا تغییر کرده است. پیش از تلاش مجدد صفحه را بارگذاری کنید.",
+  "tasks.comments.forbidden": "شما مجوز تغییر این دیدگاه را ندارید.",
+  "tasks.comments.unavailable": "دیدگاه‌های پروژه‌های حذف‌شده یا بایگانی‌شده قابل تغییر نیستند.",
+  "tasks.comments.read-only": "دیدگاه‌های این وظیفه فقط قابل مشاهده هستند."
 }

@@ -242,5 +242,21 @@
   "tasks.details.no-comments": "No comments yet.",
   "tasks.details.no-activity": "No activity recorded.",
   "tasks.details.not-found": "Task not found.",
-  "tasks.details.load-error": "Unable to load task details."
+  "tasks.details.load-error": "Unable to load task details.",
+  "tasks.comments.single": "Comment",
+  "tasks.comments.body": "Add a comment",
+  "tasks.comments.placeholder": "Write your comment...",
+  "tasks.comments.post": "Post comment",
+  "tasks.comments.edit-title": "Edit comment",
+  "tasks.comments.delete-title": "Delete comment",
+  "tasks.comments.invalid-body": "Enter a comment between 1 and 2000 characters.",
+  "tasks.comments.created": "Comment posted successfully.",
+  "tasks.comments.updated": "Comment updated successfully.",
+  "tasks.comments.deleted": "Comment deleted successfully.",
+  "tasks.comments.save-error": "Unable to save the comment.",
+  "tasks.comments.delete-error": "Unable to delete the comment.",
+  "tasks.comments.conflict": "This comment is missing or has changed. Reload the page before trying again.",
+  "tasks.comments.forbidden": "You do not have permission to modify this comment.",
+  "tasks.comments.unavailable": "Comments cannot be modified in missing or archived projects.",
+  "tasks.comments.read-only": "Comments are read-only for this task."
 }
