@@ -12,6 +12,7 @@ import MockApiService, {
 import type {
   Task,
   CreatePayload,
+  UpdatePayload,
   EntityMap,
   ResourceName,
 } from 'taskflow/types/entities';
@@ -81,6 +82,65 @@ async function fillTaskForm(): Promise<void> {
   await fillIn('[data-test-new-task-title]', 'Implement notification system');
 
   await select('[data-test-new-task-project]', 'p-1');
+}
+
+class TaskEditingApi extends TaskCreationApi {
+  private updatedTasks = new Map<string, Task>();
+
+  lastUpdatePayload: UpdatePayload<'tasks'> | null = null;
+
+  override async findAll<K extends ResourceName>(
+    resource: K,
+  ): Promise<EntityMap[K][]> {
+    const records = await super.findAll(resource);
+
+    const updates: Partial<{
+      [P in ResourceName]: EntityMap[P][];
+    }> = {
+      tasks: [...this.updatedTasks.values()],
+    };
+
+    return records.map(
+      (record) =>
+        updates[resource]?.find((item) => item.id === record.id) ?? record,
+    );
+  }
+
+  async updateRecord(
+    resource: ResourceName,
+    id: string,
+    payload: UpdatePayload<'tasks'>,
+  ): Promise<Task> {
+    if (resource !== 'tasks') {
+      throw new Error('Unsupported resource');
+    }
+
+    // eslint-disable-next-line warp-drive/no-invalid-resource-types -- Mock API uses plural JSON Server resource names.
+    const tasks = await this.findAll('tasks');
+
+    const current = tasks.find((task) => task.id === id);
+
+    if (!current) {
+      throw new Error('Task not found');
+    }
+
+    this.lastUpdatePayload = payload;
+
+    const updated: Task = {
+      ...current,
+      ...payload,
+    };
+
+    this.updatedTasks.set(id, updated);
+
+    return updated;
+  }
+}
+
+class FailingTaskEditingApi extends TaskEditingApi {
+  override updateRecord(): Promise<Task> {
+    return Promise.reject(new Error('Update task failed'));
+  }
 }
 
 module('Acceptance | tasks', function (hooks) {
@@ -516,5 +576,246 @@ module('Acceptance | tasks', function (hooks) {
     assert
       .dom('[data-test-task-create-form]')
       .includesText('There are no available projects.');
+  });
+  test('it edits a task and preserves current filters', async function (assert) {
+    this.owner.register('service:api', TaskEditingApi);
+
+    await visit('/tasks');
+
+    await select('[data-test-task-project-filter]', 'p-1');
+
+    const api = this.owner.lookup('service:api');
+
+    const original = (await api.findAll('tasks')).find(
+      (task) => task.id === 't-1',
+    );
+
+    await click('[data-test-edit-task="t-1"]');
+
+    assert.dom('[data-test-edit-task-title]').hasValue('Configure application');
+
+    assert.dom('[data-test-edit-task-project]').hasText('TaskFlow Platform');
+
+    await fillIn(
+      '[data-test-edit-task-title]',
+      'Configure TaskFlow application',
+    );
+
+    await fillIn(
+      '[data-test-edit-task-description]',
+      'Updated task description',
+    );
+
+    await select('[data-test-edit-task-priority]', 'urgent');
+
+    await select('[data-test-edit-task-assignee]', 'u-2');
+
+    await click('[data-test-edit-task-submit]');
+
+    assert
+      .dom('[data-test-task-card="t-1"]')
+      .includesText('Configure TaskFlow application');
+
+    assert.dom('[data-test-task-card="t-1"]').includesText('Ali Mohammadi');
+
+    assert.dom('[data-test-task-project-filter]').hasValue('p-1');
+
+    assert.dom('[data-test-task-edit-form]').doesNotExist();
+
+    assert.dom('[data-test-task-edit-success]').exists();
+
+    const updated = (await api.findAll('tasks')).find(
+      (task) => task.id === 't-1',
+    );
+
+    assert.strictEqual(updated?.priority, 'urgent');
+    assert.strictEqual(updated?.assigneeId, 'u-2');
+    assert.strictEqual(updated?.projectId, original?.projectId);
+    assert.strictEqual(updated?.reporterId, original?.reporterId);
+    assert.strictEqual(updated?.createdAt, original?.createdAt);
+    assert.strictEqual(updated?.position, original?.position);
+  });
+  test('it allows managers to change task status and position', async function (assert) {
+    localStorage.setItem(
+      SESSION_STORAGE_KEY,
+      JSON.stringify({
+        id: 'u-2',
+        name: 'Ali Mohammadi',
+        email: 'ali@example.com',
+        role: 'manager',
+      }),
+    );
+
+    this.owner.register('service:api', TaskEditingApi);
+
+    await visit('/tasks');
+
+    const api = this.owner.lookup('service:api');
+
+    const existingTasks = await api.findAll('tasks');
+
+    const expectedPosition =
+      existingTasks
+        .filter(
+          (task) =>
+            task.id !== 't-3' &&
+            task.projectId === 'p-1' &&
+            task.status === 'completed',
+        )
+        .reduce((max, task) => Math.max(max, task.position), 0) + 1000;
+
+    await click('[data-test-edit-task="t-3"]');
+
+    await select('[data-test-edit-task-status]', 'completed');
+
+    await click('[data-test-edit-task-submit]');
+
+    const updated = (await api.findAll('tasks')).find(
+      (task) => task.id === 't-3',
+    );
+
+    assert.strictEqual(updated?.status, 'completed');
+
+    assert.strictEqual(updated?.position, expectedPosition);
+
+    assert
+      .dom('[data-test-task-card="t-3"] [data-test-task-status]')
+      .hasText('Completed');
+  });
+  test('it validates task edits and cancels without saving', async function (assert) {
+    this.owner.register('service:api', TaskEditingApi);
+
+    await visit('/tasks');
+
+    await click('[data-test-edit-task="t-1"]');
+
+    await fillIn('[data-test-edit-task-title]', '');
+
+    await click('[data-test-edit-task-submit]');
+
+    assert
+      .dom('[data-test-task-edit-error]')
+      .includesText('Enter a task title');
+
+    await fillIn('[data-test-edit-task-title]', 'Unsaved title');
+
+    await fillIn('[data-test-edit-task-estimated-hours]', '-5');
+
+    await click('[data-test-edit-task-submit]');
+
+    assert
+      .dom('[data-test-task-edit-error]')
+      .includesText('Estimated hours must be');
+
+    await click('[data-test-cancel-task-edit]');
+
+    assert.dom('[data-test-task-edit-form]').doesNotExist();
+
+    assert
+      .dom('[data-test-task-card="t-1"] [data-test-task-title]')
+      .hasText('Configure application');
+
+    const api = this.owner.lookup('service:api');
+
+    const task = (await api.findAll('tasks')).find((item) => item.id === 't-1');
+
+    assert.strictEqual(task?.title, 'Configure application');
+  });
+  test('it handles task update errors without losing form values', async function (assert) {
+    this.owner.register('service:api', FailingTaskEditingApi);
+
+    await visit('/tasks');
+
+    await click('[data-test-edit-task="t-1"]');
+
+    await fillIn('[data-test-edit-task-title]', 'Updated title');
+
+    await click('[data-test-edit-task-submit]');
+
+    assert
+      .dom('[data-test-task-edit-error]')
+      .hasText('Unable to update the task.');
+
+    assert.dom('[data-test-edit-task-title]').hasValue('Updated title');
+
+    assert.dom('[data-test-task-edit-form]').exists();
+
+    assert
+      .dom('[data-test-task-card="t-1"] [data-test-task-title]')
+      .hasText('Configure application');
+  });
+  test('it prevents members from editing tasks', async function (assert) {
+    localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(MEMBER_USER));
+
+    this.owner.register('service:api', TaskEditingApi);
+
+    await visit('/tasks');
+
+    assert.dom('[data-test-edit-task]').doesNotExist();
+
+    assert.dom('[data-test-task-edit-form]').doesNotExist();
+
+    assert.dom('[data-test-task-card]').exists({
+      count: 4,
+    });
+  });
+  test('it edits newly created tasks without refreshing the page', async function (assert) {
+    this.owner.register('service:api', TaskEditingApi);
+
+    await visit('/tasks');
+
+    await fillTaskForm();
+
+    await click('[data-test-create-task-submit]');
+
+    assert.dom('[data-test-task-card="t-new-1"]').exists();
+
+    await click('[data-test-edit-task="t-new-1"]');
+
+    await fillIn('[data-test-edit-task-title]', 'Updated notification system');
+
+    await click('[data-test-edit-task-submit]');
+
+    assert
+      .dom('[data-test-task-card="t-new-1"] [data-test-task-title]')
+      .hasText('Updated notification system');
+
+    assert.dom('[data-test-task-card]').exists({
+      count: 5,
+    });
+
+    const api = this.owner.lookup('service:api');
+
+    const tasks = await api.findAll('tasks');
+
+    assert.strictEqual(tasks.filter((task) => task.id === 't-new-1').length, 1);
+  });
+  test('it prevents overwriting an externally updated task', async function (assert) {
+    this.owner.register('service:api', TaskEditingApi);
+
+    await visit('/tasks');
+
+    await click('[data-test-edit-task="t-1"]');
+
+    const api = this.owner.lookup('service:api');
+
+    await api.updateRecord('tasks', 't-1', {
+      title: 'Externally updated task',
+      updatedAt: '2030-01-01T10:00:00Z',
+    });
+
+    await fillIn('[data-test-edit-task-title]', 'Local edited title');
+
+    await click('[data-test-edit-task-submit]');
+
+    assert
+      .dom('[data-test-task-edit-error]')
+      .includesText('This task has changed.');
+
+    assert.dom('[data-test-task-edit-form]').exists();
+
+    const task = (await api.findAll('tasks')).find((item) => item.id === 't-1');
+
+    assert.strictEqual(task?.title, 'Externally updated task');
   });
 });

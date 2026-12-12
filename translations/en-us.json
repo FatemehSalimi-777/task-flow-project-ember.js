@@ -201,5 +201,13 @@
   "tasks.create.invalid-tags": "Enter up to 10 tags, with a maximum of 30 characters per tag.",
   "tasks.create.invalid-assignee": "Select an active member or owner of this project.",
   "tasks.create.save-error": "Unable to create the task.",
-  "tasks.create.success": "Task created successfully. Current filters remain applied."
+  "tasks.create.success": "Task created successfully. Current filters remain applied.",
+  "tasks.edit.title": "Edit Task",
+  "tasks.edit.success": "Task updated successfully.",
+  "tasks.edit.save-error": "Unable to update the task.",
+  "tasks.edit.project-note": "The task project cannot be changed.",
+  "tasks.edit.not-found": "This task no longer exists.",
+  "tasks.edit.conflict": "This task has changed. Cancel editing and reload the page before trying again.",
+  "tasks.edit.unavailable-project": "Tasks in missing or archived projects cannot be edited.",
+  "tasks.edit.invalid-date": "Enter a valid due date."
 }

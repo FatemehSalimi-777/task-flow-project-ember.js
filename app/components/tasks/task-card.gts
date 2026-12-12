@@ -2,6 +2,7 @@ import type { TOC } from '@ember/component/template-only';
 import { t, formatDate } from 'ember-intl';
 
 import Icon from 'taskflow/components/ui/icon';
+import Button from 'taskflow/components/ui/button';
 
 import type { TaskStatus } from 'taskflow/types/entities';
 import type { TaskListItem } from 'taskflow/types/tasks';
@@ -9,6 +10,9 @@ import type { TaskListItem } from 'taskflow/types/tasks';
 interface TaskCardSignature {
   Args: {
     item: TaskListItem;
+    canEdit: boolean;
+    editDisabled: boolean;
+    onEdit: (item: TaskListItem) => void;
   };
 }
 
@@ -134,6 +138,20 @@ const TaskCard: TOC<TaskCardSignature> = <template>
         </span>
       </div>
     </div>
+    {{#if @canEdit}}
+      <div class="mt-4 flex justify-end border-t border-border pt-4">
+        <Button
+          @variant="outline"
+          @size="sm"
+          @disabled={{@editDisabled}}
+          @onClick={{fn @onEdit @item}}
+          data-test-edit-task={{@item.task.id}}
+        >
+          <Icon @name="pencil" @size="sm" />
+          {{t "common.edit"}}
+        </Button>
+      </div>
+    {{/if}}
   </article>
 </template>;
 

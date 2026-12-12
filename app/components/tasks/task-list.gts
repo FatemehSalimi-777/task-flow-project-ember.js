@@ -16,6 +16,10 @@ import Icon from 'taskflow/components/ui/icon';
 import TaskCard from 'taskflow/components/tasks/task-card';
 import TaskCreate from 'taskflow/components/tasks/task-create';
 
+import TaskEdit from 'taskflow/components/tasks/task-edit';
+
+import type SessionService from 'taskflow/services/session';
+
 import {
   TASK_STATUSES,
   TASK_PRIORITIES,
@@ -31,6 +35,7 @@ interface TaskListSignature {
 
 export default class TaskList extends Component<TaskListSignature> {
   @service declare intl: IntlService;
+  @service declare session: SessionService;
 
   @tracked search = '';
   @tracked projectId = '';
@@ -40,6 +45,14 @@ export default class TaskList extends Component<TaskListSignature> {
   @tracked creationState: {
     model: TasksModel;
     items: TaskListItem[];
+  } | null = null;
+  @tracked editingItem: TaskListItem | null = null;
+
+  @tracked editSuccess = false;
+
+  @tracked editState: {
+    model: TasksModel;
+    items: Map<string, TaskListItem>;
   } | null = null;
 
   get projectOptions(): SelectOption[] {
@@ -142,21 +155,24 @@ export default class TaskList extends Component<TaskListSignature> {
   }
 
   get allTasks(): TaskListItem[] {
-    const state = this.creationState;
-
-    if (!state || state.model !== this.args.model) {
-      return this.args.model.tasks;
-    }
+    const creationState = this.creationState;
+    const editState = this.editState;
 
     const existingIds = new Set(
       this.args.model.tasks.map((item) => item.task.id),
     );
 
-    return [
-      ...this.args.model.tasks,
+    const createdItems =
+      creationState?.model === this.args.model
+        ? creationState.items.filter((item) => !existingIds.has(item.task.id))
+        : [];
 
-      ...state.items.filter((item) => !existingIds.has(item.task.id)),
-    ];
+    const editedItems =
+      editState?.model === this.args.model ? editState.items : null;
+
+    return [...this.args.model.tasks, ...createdItems].map(
+      (item) => editedItems?.get(item.task.id) ?? item,
+    );
   }
 
   @action
@@ -206,9 +222,77 @@ export default class TaskList extends Component<TaskListSignature> {
     };
   }
 
+  get canEdit(): boolean {
+    return this.session.isAdmin || this.session.isManager;
+  }
+
+  get isEditing(): boolean {
+    return this.editingItem !== null;
+  }
+
+  @action
+  canEditTask(item: TaskListItem): boolean {
+    const project = this.args.model.projects.find(
+      (project) => project.id === item.task.projectId,
+    );
+
+    return this.canEdit && Boolean(project && project.status !== 'archived');
+  }
+
+  @action
+  startEdit(item: TaskListItem): void {
+    if (!this.canEditTask(item) || this.isEditing) {
+      return;
+    }
+
+    this.editSuccess = false;
+    this.editingItem = item;
+  }
+
+  @action
+  cancelEdit(): void {
+    this.editingItem = null;
+  }
+
+  @action
+  handleTaskUpdated(item: TaskListItem): void {
+    const previousItems =
+      this.editState?.model === this.args.model ? this.editState.items : [];
+
+    const items = new Map(previousItems);
+
+    items.set(item.task.id, item);
+
+    this.editState = {
+      model: this.args.model,
+      items,
+    };
+
+    this.editingItem = null;
+    this.editSuccess = true;
+  }
+
   <template>
     <div class="mt-6">
       <TaskCreate @model={{@model}} @onCreated={{this.handleTaskCreated}} />
+      {{#if this.editSuccess}}
+        <p
+          class="mb-5 text-sm font-medium text-content"
+          role="status"
+          data-test-task-edit-success
+        >
+          {{t "tasks.edit.success"}}
+        </p>
+      {{/if}}
+
+      {{#if this.editingItem}}
+        <TaskEdit
+          @item={{this.editingItem}}
+          @model={{@model}}
+          @onSaved={{this.handleTaskUpdated}}
+          @onCancel={{this.cancelEdit}}
+        />
+      {{/if}}
       <div class="rounded-card border border-border bg-surface p-4">
         <Input
           @id="task-search"
@@ -283,7 +367,12 @@ export default class TaskList extends Component<TaskListSignature> {
           data-test-task-list
         >
           {{#each this.filteredTasks key="task.id" as |item|}}
-            <TaskCard @item={{item}} />
+            <TaskCard
+              @item={{item}}
+              @canEdit={{this.canEditTask item}}
+              @editDisabled={{this.isEditing}}
+              @onEdit={{this.startEdit}}
+            />
           {{/each}}
         </div>
       {{else}}
