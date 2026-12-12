@@ -185,5 +185,21 @@
   "tasks.empty-title": "No tasks found",
   "tasks.empty-description": "There are no tasks in this workspace.",
   "tasks.no-filter-results": "Try changing your search or filters.",
-  "tasks.load-error": "Unable to load tasks."
+  "tasks.load-error": "Unable to load tasks.",
+  "tasks.create.title": "New Task",
+  "tasks.create.task-title": "Task title",
+  "tasks.create.select-project": "Select a project",
+  "tasks.create.estimated-hours": "Estimated hours",
+  "tasks.create.tags": "Tags",
+  "tasks.create.tags-hint": "Separate tags with commas.",
+  "tasks.create.no-projects": "There are no available projects. Create or restore a project first.",
+  "tasks.create.invalid-title": "Enter a task title between 1 and 100 characters.",
+  "tasks.create.invalid-description": "Description cannot exceed 1000 characters.",
+  "tasks.create.invalid-project": "Select a valid, non-archived project.",
+  "tasks.create.invalid-selection": "Select a valid status and priority.",
+  "tasks.create.invalid-hours": "Estimated hours must be between 0 and 10000.",
+  "tasks.create.invalid-tags": "Enter up to 10 tags, with a maximum of 30 characters per tag.",
+  "tasks.create.invalid-assignee": "Select an active member or owner of this project.",
+  "tasks.create.save-error": "Unable to create the task.",
+  "tasks.create.success": "Task created successfully. Current filters remain applied."
 }

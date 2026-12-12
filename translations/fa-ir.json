@@ -185,5 +185,21 @@
   "tasks.empty-title": "هیچ وظیفه‌ای یافت نشد",
   "tasks.empty-description": "هیچ وظیفه‌ای در این فضای کاری وجود ندارد.",
   "tasks.no-filter-results": "عبارت جست‌وجو یا فیلترها را تغییر دهید.",
-  "tasks.load-error": "دریافت اطلاعات وظایف ناموفق بود."
+  "tasks.load-error": "دریافت اطلاعات وظایف ناموفق بود.",
+  "tasks.create.title": "وظیفه جدید",
+  "tasks.create.task-title": "عنوان وظیفه",
+  "tasks.create.select-project": "انتخاب پروژه",
+  "tasks.create.estimated-hours": "ساعت تخمینی",
+  "tasks.create.tags": "برچسب‌ها",
+  "tasks.create.tags-hint": "برچسب‌ها را با ویرگول از یکدیگر جدا کنید.",
+  "tasks.create.no-projects": "پروژه قابل انتخابی وجود ندارد. ابتدا یک پروژه ایجاد یا بازیابی کنید.",
+  "tasks.create.invalid-title": "عنوان وظیفه باید بین ۱ تا ۱۰۰ کاراکتر باشد.",
+  "tasks.create.invalid-description": "توضیحات نباید بیشتر از ۱۰۰۰ کاراکتر باشد.",
+  "tasks.create.invalid-project": "یک پروژه معتبر و بایگانی‌نشده انتخاب کنید.",
+  "tasks.create.invalid-selection": "وضعیت و اولویت معتبر انتخاب کنید.",
+  "tasks.create.invalid-hours": "ساعت تخمینی باید بین صفر تا ۱۰۰۰۰ باشد.",
+  "tasks.create.invalid-tags": "حداکثر ۱۰ برچسب با طول حداکثر ۳۰ کاراکتر وارد کنید.",
+  "tasks.create.invalid-assignee": "یکی از اعضای فعال یا مالک فعال پروژه را انتخاب کنید.",
+  "tasks.create.save-error": "ایجاد وظیفه ناموفق بود.",
+  "tasks.create.success": "وظیفه با موفقیت ایجاد شد. فیلترهای فعلی حفظ شده‌اند."
 }

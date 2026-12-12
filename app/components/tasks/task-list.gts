@@ -14,6 +14,7 @@ import Button from 'taskflow/components/ui/button';
 import Icon from 'taskflow/components/ui/icon';
 
 import TaskCard from 'taskflow/components/tasks/task-card';
+import TaskCreate from 'taskflow/components/tasks/task-create';
 
 import {
   TASK_STATUSES,
@@ -36,6 +37,10 @@ export default class TaskList extends Component<TaskListSignature> {
   @tracked status = '';
   @tracked priority = '';
   @tracked assignee = '';
+  @tracked creationState: {
+    model: TasksModel;
+    items: TaskListItem[];
+  } | null = null;
 
   get projectOptions(): SelectOption[] {
     return [
@@ -96,7 +101,7 @@ export default class TaskList extends Component<TaskListSignature> {
   get filteredTasks(): TaskListItem[] {
     const query = this.search.trim().toLowerCase();
 
-    return this.args.model.tasks.filter(({ task }) => {
+    return this.allTasks.filter(({ task }) => {
       const searchableFields = [task.title, task.description, ...task.tags];
 
       const matchesSearch =
@@ -136,6 +141,24 @@ export default class TaskList extends Component<TaskListSignature> {
     );
   }
 
+  get allTasks(): TaskListItem[] {
+    const state = this.creationState;
+
+    if (!state || state.model !== this.args.model) {
+      return this.args.model.tasks;
+    }
+
+    const existingIds = new Set(
+      this.args.model.tasks.map((item) => item.task.id),
+    );
+
+    return [
+      ...this.args.model.tasks,
+
+      ...state.items.filter((item) => !existingIds.has(item.task.id)),
+    ];
+  }
+
   @action
   updateSearch(value: string): void {
     this.search = value;
@@ -170,8 +193,22 @@ export default class TaskList extends Component<TaskListSignature> {
     this.assignee = '';
   }
 
+  @action
+  handleTaskCreated(item: TaskListItem): void {
+    const previousItems =
+      this.creationState?.model === this.args.model
+        ? this.creationState.items
+        : [];
+
+    this.creationState = {
+      model: this.args.model,
+      items: [...previousItems, item],
+    };
+  }
+
   <template>
     <div class="mt-6">
+      <TaskCreate @model={{@model}} @onCreated={{this.handleTaskCreated}} />
       <div class="rounded-card border border-border bg-surface p-4">
         <Input
           @id="task-search"
