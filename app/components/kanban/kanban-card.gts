@@ -1,6 +1,7 @@
 import type { TOC } from '@ember/component/template-only';
 import { LinkTo } from '@ember/routing';
 import { t, formatDate } from 'ember-intl';
+import { on } from '@ember/modifier';
 
 import Icon from 'taskflow/components/ui/icon';
 
@@ -9,13 +10,23 @@ import type { TaskListItem } from 'taskflow/types/tasks';
 interface KanbanCardSignature {
   Args: {
     item: TaskListItem;
+    canDrag: boolean;
+    isDragging: boolean;
+    onDragStart: (item: TaskListItem, event: DragEvent) => void;
+    onDragEnd: () => void;
   };
 }
 
 const KanbanCard: TOC<KanbanCardSignature> = <template>
   <article
-    class="min-w-0 rounded-card border border-border bg-surface p-4 shadow-card"
+    class="min-w-0 rounded-card border border-border bg-surface p-4 shadow-card
+      {{if @canDrag 'cursor-grab active:cursor-grabbing'}}
+      {{if @isDragging 'opacity-50'}}"
+    draggable={{if @canDrag "true" "false"}}
     data-test-kanban-card={{@item.task.id}}
+    data-test-kanban-dragging={{if @isDragging "true" "false"}}
+    {{on "dragstart" (fn @onDragStart @item)}}
+    {{on "dragend" @onDragEnd}}
   >
     <p class="break-words text-xs text-muted" data-test-kanban-card-project>
       {{#if @item.projectName}}
@@ -30,6 +41,7 @@ const KanbanCard: TOC<KanbanCardSignature> = <template>
         @route="task-details"
         @model={{@item.task.id}}
         class="hover:text-brand hover:underline"
+        draggable="false"
         data-test-kanban-card-title
       >
         {{@item.task.title}}

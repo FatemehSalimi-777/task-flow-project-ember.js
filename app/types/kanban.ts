@@ -11,3 +11,9 @@ export interface KanbanColumn {
 export interface KanbanModel extends TasksModel {
   columns: KanbanColumn[];
 }
+
+export interface KanbanDragState {
+  model: KanbanModel;
+  taskId: string;
+  targetStatus: TaskStatus | null;
+}

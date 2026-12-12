@@ -261,5 +261,7 @@
   "tasks.comments.read-only": "Comments are read-only for this task.",
   "kanban.description": "Visualize tasks and track project progress across workflow stages.",
   "kanban.empty-column": "No tasks in this column.",
-  "kanban.load-error": "Unable to load the Kanban board."
+  "kanban.load-error": "Unable to load the Kanban board.",
+  "kanban.drag-hint": "Drag a task card into another column to change its status temporarily.",
+  "kanban.drag-preview": "Changes are temporary and have not been saved. Reloading the board will restore saved tasks."
 }

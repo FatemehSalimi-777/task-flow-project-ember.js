@@ -17,9 +17,19 @@ import KanbanColumnComponent from 'taskflow/components/kanban/kanban-column';
 
 import { TASK_PRIORITIES, type TaskListItem } from 'taskflow/types/tasks';
 
-import type { KanbanColumn, KanbanModel } from 'taskflow/types/kanban';
+import type {
+  KanbanColumn,
+  KanbanModel,
+  KanbanDragState,
+} from 'taskflow/types/kanban';
 
 import { buildKanbanColumns } from 'taskflow/utils/kanban-columns';
+
+import type { TaskStatus } from 'taskflow/types/entities';
+
+import { getNextTaskPosition } from 'taskflow/utils/task-position';
+
+import { canPerformTaskActionInProject } from 'taskflow/utils/task-permissions';
 
 interface KanbanBoardSignature {
   Args: {
@@ -36,6 +46,13 @@ export default class KanbanBoard extends Component<KanbanBoardSignature> {
   @tracked priority = '';
   @tracked assignee = '';
 
+  @tracked dragState: KanbanDragState | null = null;
+
+  @tracked localMoveState: {
+    model: KanbanModel;
+    items: Map<string, TaskListItem>;
+  } | null = null;
+
   get projectOptions(): SelectOption[] {
     return [
       {
@@ -48,6 +65,42 @@ export default class KanbanBoard extends Component<KanbanBoardSignature> {
         label: project.name,
       })),
     ];
+  }
+
+  get allTasks(): TaskListItem[] {
+    const state = this.localMoveState;
+
+    const movedItems = state?.model === this.args.model ? state.items : null;
+
+    return this.args.model.tasks.map(
+      (item) => movedItems?.get(item.task.id) ?? item,
+    );
+  }
+
+  get activeDrag(): KanbanDragState | null {
+    const state = this.dragState;
+
+    return state?.model === this.args.model ? state : null;
+  }
+
+  get draggedItem(): TaskListItem | null {
+    const state = this.activeDrag;
+
+    if (!state) {
+      return null;
+    }
+
+    return this.allTasks.find((item) => item.task.id === state.taskId) ?? null;
+  }
+
+  get hasLocalMoves(): boolean {
+    const state = this.localMoveState;
+
+    return state?.model === this.args.model && state.items.size > 0;
+  }
+
+  get hasDraggableTasks(): boolean {
+    return this.filteredTasks.some((item) => this.canDragItem(item));
   }
 
   get priorityOptions(): SelectOption[] {
@@ -96,7 +149,7 @@ export default class KanbanBoard extends Component<KanbanBoardSignature> {
     const query = this.search.trim().toLowerCase();
     const currentUserId = this.session.user?.id;
 
-    return this.args.model.tasks.filter((item) => {
+    return this.allTasks.filter((item) => {
       const { task } = item;
 
       const searchableFields = [
@@ -132,6 +185,183 @@ export default class KanbanBoard extends Component<KanbanBoardSignature> {
 
   get columns(): KanbanColumn[] {
     return buildKanbanColumns(this.filteredTasks);
+  }
+
+  @action
+  canDragItem(item: TaskListItem): boolean {
+    const project = this.args.model.projects.find(
+      (project) => project.id === item.task.projectId,
+    );
+
+    return canPerformTaskActionInProject(
+      this.session.user?.role,
+      'workflow',
+      project,
+    );
+  }
+
+  @action
+  isDraggingItem(item: TaskListItem): boolean {
+    return this.activeDrag?.taskId === item.task.id;
+  }
+
+  @action
+  isDropTarget(status: TaskStatus): boolean {
+    return this.activeDrag?.targetStatus === status;
+  }
+
+  private getDropItem(status: TaskStatus): TaskListItem | null {
+    const item = this.draggedItem;
+
+    if (!item || item.task.status === status || !this.canDragItem(item)) {
+      return null;
+    }
+
+    return item;
+  }
+
+  private applyLocalMove(item: TaskListItem, status: TaskStatus): void {
+    const task = item.task;
+
+    const position = getNextTaskPosition(
+      this.allTasks.map((entry) => entry.task),
+      task.projectId,
+      status,
+      task.id,
+    );
+
+    const updatedItem: TaskListItem = {
+      ...item,
+
+      task: {
+        ...task,
+        status,
+        position,
+      },
+
+      statusKey: `dashboard.status.${status}`,
+    };
+
+    const previousItems =
+      this.localMoveState?.model === this.args.model
+        ? this.localMoveState.items
+        : undefined;
+
+    const items = new Map<string, TaskListItem>(previousItems);
+
+    items.set(task.id, updatedItem);
+
+    this.localMoveState = {
+      model: this.args.model,
+      items,
+    };
+  }
+
+  @action
+  startDrag(item: TaskListItem, event: DragEvent): void {
+    const currentItem = this.allTasks.find(
+      (entry) => entry.task.id === item.task.id,
+    );
+
+    const transfer = event.dataTransfer;
+
+    if (!transfer || !currentItem || !this.canDragItem(currentItem)) {
+      event.preventDefault();
+      this.dragState = null;
+      return;
+    }
+
+    transfer.effectAllowed = 'move';
+
+    transfer.setData('text/plain', currentItem.task.id);
+
+    this.dragState = {
+      model: this.args.model,
+      taskId: currentItem.task.id,
+      targetStatus: null,
+    };
+  }
+
+  @action
+  dragOverColumn(status: TaskStatus, event: DragEvent): void {
+    const state = this.activeDrag;
+
+    if (!state) {
+      return;
+    }
+
+    if (!this.getDropItem(status) || !event.dataTransfer) {
+      if (state.targetStatus !== null) {
+        this.dragState = {
+          ...state,
+          targetStatus: null,
+        };
+      }
+
+      return;
+    }
+
+    event.preventDefault();
+
+    event.dataTransfer.dropEffect = 'move';
+
+    if (state.targetStatus !== status) {
+      this.dragState = {
+        ...state,
+        targetStatus: status,
+      };
+    }
+  }
+
+  @action
+  dragLeaveColumn(status: TaskStatus, event: DragEvent): void {
+    const state = this.activeDrag;
+
+    if (!state || state.targetStatus !== status) {
+      return;
+    }
+
+    const target = event.currentTarget;
+    const relatedTarget = event.relatedTarget;
+
+    if (
+      target instanceof Element &&
+      relatedTarget instanceof Node &&
+      target.contains(relatedTarget)
+    ) {
+      return;
+    }
+
+    this.dragState = {
+      ...state,
+      targetStatus: null,
+    };
+  }
+
+  @action
+  dropOnColumn(status: TaskStatus, event: DragEvent): void {
+    if (!this.activeDrag) {
+      return;
+    }
+
+    event.preventDefault();
+
+    const item = this.getDropItem(status);
+
+    const transferredId = event.dataTransfer?.getData('text/plain');
+
+    this.dragState = null;
+
+    if (!item || transferredId !== item.task.id) {
+      return;
+    }
+
+    this.applyLocalMove(item, status);
+  }
+
+  @action
+  endDrag(): void {
+    this.dragState = null;
   }
 
   @action
@@ -230,8 +460,32 @@ export default class KanbanBoard extends Component<KanbanBoardSignature> {
         class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4"
         data-test-kanban-board
       >
+
+        {{#if this.hasLocalMoves}}
+          <p
+            class="mb-4 rounded-input border border-border bg-surface-hover p-3 text-sm text-muted"
+            role="status"
+            data-test-kanban-local-preview
+          >
+            {{t "kanban.drag-preview"}}
+          </p>
+        {{else if this.hasDraggableTasks}}
+          <p class="mb-4 text-sm text-muted">
+            {{t "kanban.drag-hint"}}
+          </p>
+        {{/if}}
         {{#each this.columns key="status" as |column|}}
-          <KanbanColumnComponent @column={{column}} />
+          <KanbanColumnComponent
+            @column={{column}}
+            @isDropTarget={{this.isDropTarget column.status}}
+            @canDragItem={{this.canDragItem}}
+            @isDraggingItem={{this.isDraggingItem}}
+            @onDragStart={{this.startDrag}}
+            @onDragEnd={{this.endDrag}}
+            @onDragOver={{this.dragOverColumn}}
+            @onDragLeave={{this.dragLeaveColumn}}
+            @onDrop={{this.dropOnColumn}}
+          />
         {{/each}}
       </div>
     </div>
