@@ -143,6 +143,125 @@ class FailingTaskEditingApi extends TaskEditingApi {
   }
 }
 
+class TaskDeletionApi extends TaskEditingApi {
+  private deletedRecords = new Map<ResourceName, Set<string>>();
+
+  override async findAll<K extends ResourceName>(
+    resource: K,
+  ): Promise<EntityMap[K][]> {
+    const records = await super.findAll(resource);
+
+    const additions: Partial<{
+      [P in ResourceName]: EntityMap[P][];
+    }> = {
+      comments: [
+        {
+          id: 'delete-c-1',
+          taskId: 't-1',
+          authorId: 'u-1',
+          body: 'Task comment',
+          createdAt: '2026-12-01T09:00:00Z',
+          updatedAt: '2026-12-01T09:00:00Z',
+        },
+        {
+          id: 'delete-c-2',
+          taskId: 't-2',
+          authorId: 'u-2',
+          body: 'Unrelated comment',
+          createdAt: '2026-12-01T09:00:00Z',
+          updatedAt: '2026-12-01T09:00:00Z',
+        },
+      ],
+
+      notifications: [
+        {
+          id: 'delete-n-1',
+          userId: 'u-1',
+          type: 'task-assigned',
+          entityType: 'task',
+          entityId: 't-1',
+          read: false,
+          createdAt: '2026-12-01T09:00:00Z',
+        },
+        {
+          id: 'delete-n-2',
+          userId: 'u-2',
+          type: 'comment-added',
+          entityType: 'comment',
+          entityId: 'delete-c-1',
+          read: false,
+          createdAt: '2026-12-01T09:00:00Z',
+        },
+        {
+          id: 'delete-n-3',
+          userId: 'u-2',
+          type: 'task-assigned',
+          entityType: 'task',
+          entityId: 't-2',
+          read: false,
+          createdAt: '2026-12-01T09:00:00Z',
+        },
+      ],
+
+      activityLogs: [
+        {
+          id: 'delete-a-1',
+          userId: 'u-1',
+          projectId: 'p-1',
+          action: 'created',
+          entityType: 'task',
+          entityId: 't-1',
+          createdAt: '2026-12-01T09:00:00Z',
+        },
+        {
+          id: 'delete-a-2',
+          userId: 'u-1',
+          projectId: 'p-1',
+          action: 'created',
+          entityType: 'comment',
+          entityId: 'delete-c-1',
+          createdAt: '2026-12-01T09:00:00Z',
+        },
+        {
+          id: 'delete-a-3',
+          userId: 'u-2',
+          projectId: 'p-1',
+          action: 'created',
+          entityType: 'task',
+          entityId: 't-2',
+          createdAt: '2026-12-01T09:00:00Z',
+        },
+      ],
+    };
+
+    const additionalRecords: EntityMap[K][] = additions[resource] ?? [];
+
+    return [...records, ...additionalRecords].filter(
+      (record) => !this.deletedRecords.get(resource)?.has(record.id),
+    );
+  }
+
+  deleteRecord(resource: ResourceName, id: string): Promise<void> {
+    const deleted = new Set(this.deletedRecords.get(resource));
+
+    deleted.add(id);
+
+    this.deletedRecords.set(resource, deleted);
+
+    return Promise.resolve();
+  }
+}
+
+class FailingTaskDeletionApi extends TaskDeletionApi {
+  override deleteRecord(resource: ResourceName, id: string): Promise<void> {
+    if (resource === 'comments') {
+      return Promise.reject(new Error('Comment deletion failed'));
+    }
+
+    return super.deleteRecord(resource, id);
+  }
+}
+
 module('Acceptance | tasks', function (hooks) {
   setupApplicationTest(hooks);
 
@@ -817,5 +936,232 @@ module('Acceptance | tasks', function (hooks) {
     const task = (await api.findAll('tasks')).find((item) => item.id === 't-1');
 
     assert.strictEqual(task?.title, 'Externally updated task');
+  });
+  test('it deletes a task and its related records while preserving filters', async function (assert) {
+    this.owner.register('service:api', TaskDeletionApi);
+
+    await visit('/tasks');
+
+    await select('[data-test-task-project-filter]', 'p-1');
+
+    await click('[data-test-delete-task="t-1"]');
+
+    await click('[data-test-task-delete-confirm]');
+
+    assert.dom('[data-test-task-delete-preview]').exists();
+
+    assert.dom('[data-test-task-delete-total]').hasText('6');
+
+    assert.dom('[data-test-task-card="t-1"]').exists();
+
+    await click('[data-test-task-delete-confirm]');
+
+    assert.dom('[data-test-task-card="t-1"]').doesNotExist();
+
+    assert.dom('[data-test-task-card="t-2"]').exists();
+
+    assert.dom('[data-test-task-delete-success]').exists();
+
+    assert.dom('[data-test-task-delete-form]').doesNotExist();
+
+    assert.dom('[data-test-task-project-filter]').hasValue('p-1');
+
+    assert.dom('[data-test-task-card]').exists({
+      count: 2,
+    });
+
+    const api = this.owner.lookup('service:api');
+
+    const [tasks, comments, notifications, logs, projects, users] =
+      await Promise.all([
+        api.findAll('tasks'),
+        api.findAll('comments'),
+        api.findAll('notifications'),
+        api.findAll('activityLogs'),
+        api.findAll('projects'),
+        api.findAll('users'),
+      ]);
+
+    assert.false(tasks.some((task) => task.id === 't-1'));
+
+    assert.false(comments.some((comment) => comment.taskId === 't-1'));
+
+    assert.false(
+      notifications.some(
+        (item) => item.id === 'delete-n-1' || item.id === 'delete-n-2',
+      ),
+    );
+
+    assert.false(
+      logs.some((item) => item.id === 'delete-a-1' || item.id === 'delete-a-2'),
+    );
+
+    // Preserve unrelated records.
+    assert.true(tasks.some((task) => task.id === 't-2'));
+
+    assert.true(comments.some((comment) => comment.id === 'delete-c-2'));
+
+    assert.true(notifications.some((item) => item.id === 'delete-n-3'));
+
+    assert.true(logs.some((item) => item.id === 'delete-a-3'));
+
+    assert.true(projects.some((project) => project.id === 'p-1'));
+
+    assert.strictEqual(users.length, 3);
+  });
+  test('it cancels task deletion without deleting dependencies', async function (assert) {
+    this.owner.register('service:api', TaskDeletionApi);
+
+    await visit('/tasks');
+
+    await click('[data-test-delete-task="t-1"]');
+
+    await click('[data-test-task-delete-confirm]');
+
+    assert.dom('[data-test-task-delete-preview]').exists();
+
+    await click('[data-test-task-delete-cancel]');
+
+    assert.dom('[data-test-task-delete-form]').doesNotExist();
+
+    assert.dom('[data-test-task-card="t-1"]').exists();
+
+    const api = this.owner.lookup('service:api');
+
+    const [tasks, comments, logs, notifications] = await Promise.all([
+      api.findAll('tasks'),
+      api.findAll('comments'),
+      api.findAll('activityLogs'),
+      api.findAll('notifications'),
+    ]);
+
+    assert.true(tasks.some((task) => task.id === 't-1'));
+
+    assert.true(comments.some((comment) => comment.id === 'delete-c-1'));
+
+    assert.true(logs.some((item) => item.id === 'delete-a-1'));
+
+    assert.true(notifications.some((item) => item.id === 'delete-n-1'));
+  });
+  test('it stops task deletion when a dependency deletion fails', async function (assert) {
+    this.owner.register('service:api', FailingTaskDeletionApi);
+
+    await visit('/tasks');
+
+    await click('[data-test-delete-task="t-1"]');
+
+    await click('[data-test-task-delete-confirm]');
+
+    await click('[data-test-task-delete-confirm]');
+
+    assert.dom('[data-test-task-delete-error]').exists();
+
+    assert.dom('[data-test-task-card="t-1"]').exists();
+
+    assert.dom('[data-test-task-delete-confirm]').isDisabled();
+
+    assert.dom('[data-test-task-delete-success]').doesNotExist();
+
+    const api = this.owner.lookup('service:api');
+
+    const tasks = await api.findAll('tasks');
+
+    assert.true(tasks.some((task) => task.id === 't-1'));
+  });
+  test('it requires confirmation again when task dependencies change', async function (assert) {
+    this.owner.register('service:api', TaskDeletionApi);
+
+    await visit('/tasks');
+
+    await click('[data-test-delete-task="t-1"]');
+
+    await click('[data-test-task-delete-confirm]');
+
+    assert.dom('[data-test-task-delete-total]').hasText('6');
+
+    const api = this.owner.lookup('service:api');
+
+    await api.deleteRecord('notifications', 'delete-n-1');
+
+    await click('[data-test-task-delete-confirm]');
+
+    assert.dom('[data-test-task-card="t-1"]').exists();
+
+    assert.dom('[data-test-task-delete-error]').exists();
+
+    assert.dom('[data-test-task-delete-total]').hasText('5');
+
+    await click('[data-test-task-delete-confirm]');
+
+    assert.dom('[data-test-task-card="t-1"]').doesNotExist();
+
+    assert.dom('[data-test-task-delete-success]').exists();
+  });
+  test('it prevents managers from deleting tasks', async function (assert) {
+    localStorage.setItem(
+      SESSION_STORAGE_KEY,
+      JSON.stringify({
+        id: 'u-2',
+        name: 'Ali Mohammadi',
+        email: 'ali@example.com',
+        role: 'manager',
+      }),
+    );
+
+    this.owner.register('service:api', TaskDeletionApi);
+
+    await visit('/tasks');
+
+    assert.dom('[data-test-delete-task]').doesNotExist();
+
+    assert.dom('[data-test-edit-task]').exists();
+
+    assert.dom('[data-test-new-task]').exists();
+  });
+  test('it prevents members from deleting tasks', async function (assert) {
+    localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(MEMBER_USER));
+
+    this.owner.register('service:api', TaskDeletionApi);
+
+    await visit('/tasks');
+
+    assert.dom('[data-test-delete-task]').doesNotExist();
+
+    assert.dom('[data-test-edit-task]').doesNotExist();
+
+    assert.dom('[data-test-task-card]').exists({
+      count: 4,
+    });
+  });
+  test('it deletes newly created tasks without refreshing the page', async function (assert) {
+    this.owner.register('service:api', TaskDeletionApi);
+
+    await visit('/tasks');
+
+    await fillTaskForm();
+
+    await click('[data-test-create-task-submit]');
+
+    assert.dom('[data-test-task-card="t-new-1"]').exists();
+
+    await click('[data-test-delete-task="t-new-1"]');
+
+    await click('[data-test-task-delete-confirm]');
+
+    assert.dom('[data-test-task-delete-total]').hasText('1');
+
+    await click('[data-test-task-delete-confirm]');
+
+    assert.dom('[data-test-task-card="t-new-1"]').doesNotExist();
+
+    assert.dom('[data-test-task-card]').exists({
+      count: 4,
+    });
+
+    const api = this.owner.lookup('service:api');
+
+    const tasks = await api.findAll('tasks');
+
+    assert.false(tasks.some((task) => task.id === 't-new-1'));
   });
 });

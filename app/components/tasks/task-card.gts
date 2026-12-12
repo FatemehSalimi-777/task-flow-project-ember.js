@@ -13,6 +13,9 @@ interface TaskCardSignature {
     canEdit: boolean;
     editDisabled: boolean;
     onEdit: (item: TaskListItem) => void;
+    canDelete: boolean;
+    deleteDisabled: boolean;
+    onDelete: (item: TaskListItem) => void;
   };
 }
 
@@ -139,7 +142,9 @@ const TaskCard: TOC<TaskCardSignature> = <template>
       </div>
     </div>
     {{#if @canEdit}}
-      <div class="mt-4 flex justify-end border-t border-border pt-4">
+      <div
+        class="mt-4 flex flex-wrap justify-end gap-2 border-t border-border pt-4"
+      >
         <Button
           @variant="outline"
           @size="sm"
@@ -150,6 +155,19 @@ const TaskCard: TOC<TaskCardSignature> = <template>
           <Icon @name="pencil" @size="sm" />
           {{t "common.edit"}}
         </Button>
+
+        {{#if @canDelete}}
+          <Button
+            @variant="danger"
+            @size="sm"
+            @disabled={{@deleteDisabled}}
+            @onClick={{fn @onDelete @item}}
+            data-test-delete-task={{@item.task.id}}
+          >
+            <Icon @name="trash-2" @size="sm" />
+            {{t "common.delete"}}
+          </Button>
+        {{/if}}
       </div>
     {{/if}}
   </article>

@@ -209,5 +209,14 @@
   "tasks.edit.not-found": "This task no longer exists.",
   "tasks.edit.conflict": "This task has changed. Cancel editing and reload the page before trying again.",
   "tasks.edit.unavailable-project": "Tasks in missing or archived projects cannot be edited.",
-  "tasks.edit.invalid-date": "Enter a valid due date."
+  "tasks.edit.invalid-date": "Enter a valid due date.",
+  "tasks.delete.title": "Delete Task",
+  "tasks.delete.description": "Review and permanently delete this task and all its related records.",
+  "tasks.delete.task": "Task",
+  "tasks.delete.review": "Review deletion",
+  "tasks.delete.permanent": "Delete permanently",
+  "tasks.delete.success": "Task deleted successfully.",
+  "tasks.delete.request-error": "Unable to delete the task.",
+  "tasks.delete.conflict": "This task has changed. Cancel deletion and reload the page before trying again.",
+  "tasks.delete.unavailable-project": "Tasks in missing or archived projects cannot be deleted."
 }

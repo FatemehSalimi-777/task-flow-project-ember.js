@@ -209,5 +209,14 @@
   "tasks.edit.not-found": "این وظیفه دیگر وجود ندارد.",
   "tasks.edit.conflict": "اطلاعات وظیفه تغییر کرده است. ویرایش را لغو کرده و پیش از تلاش مجدد صفحه را بارگذاری کنید.",
   "tasks.edit.unavailable-project": "وظایف پروژه‌های حذف‌شده یا بایگانی‌شده قابل ویرایش نیستند.",
-  "tasks.edit.invalid-date": "تاریخ مهلت انجام معتبر وارد کنید."
+  "tasks.edit.invalid-date": "تاریخ مهلت انجام معتبر وارد کنید.",
+  "tasks.delete.title": "حذف وظیفه",
+  "tasks.delete.description": "بررسی و حذف دائمی این وظیفه و تمام اطلاعات وابسته به آن.",
+  "tasks.delete.task": "وظیفه",
+  "tasks.delete.review": "بررسی اطلاعات قابل حذف",
+  "tasks.delete.permanent": "حذف دائمی",
+  "tasks.delete.success": "وظیفه با موفقیت حذف شد.",
+  "tasks.delete.request-error": "حذف وظیفه ناموفق بود.",
+  "tasks.delete.conflict": "اطلاعات وظیفه تغییر کرده است. عملیات حذف را لغو کرده و پیش از تلاش مجدد صفحه را بارگذاری کنید.",
+  "tasks.delete.unavailable-project": "وظایف پروژه‌های حذف‌شده یا بایگانی‌شده قابل حذف نیستند."
 }

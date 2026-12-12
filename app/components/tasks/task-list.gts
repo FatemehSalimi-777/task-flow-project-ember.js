@@ -17,6 +17,7 @@ import TaskCard from 'taskflow/components/tasks/task-card';
 import TaskCreate from 'taskflow/components/tasks/task-create';
 
 import TaskEdit from 'taskflow/components/tasks/task-edit';
+import TaskDelete from 'taskflow/components/tasks/task-delete';
 
 import type SessionService from 'taskflow/services/session';
 
@@ -53,6 +54,15 @@ export default class TaskList extends Component<TaskListSignature> {
   @tracked editState: {
     model: TasksModel;
     items: Map<string, TaskListItem>;
+  } | null = null;
+
+  @tracked deletingItem: TaskListItem | null = null;
+
+  @tracked deleteSuccess = false;
+
+  @tracked deletionState: {
+    model: TasksModel;
+    ids: Set<string>;
   } | null = null;
 
   get projectOptions(): SelectOption[] {
@@ -157,6 +167,7 @@ export default class TaskList extends Component<TaskListSignature> {
   get allTasks(): TaskListItem[] {
     const creationState = this.creationState;
     const editState = this.editState;
+    const deletionState = this.deletionState;
 
     const existingIds = new Set(
       this.args.model.tasks.map((item) => item.task.id),
@@ -170,9 +181,25 @@ export default class TaskList extends Component<TaskListSignature> {
     const editedItems =
       editState?.model === this.args.model ? editState.items : null;
 
-    return [...this.args.model.tasks, ...createdItems].map(
-      (item) => editedItems?.get(item.task.id) ?? item,
-    );
+    const deletedIds =
+      deletionState?.model === this.args.model
+        ? deletionState.ids
+        : new Set<string>();
+
+    return [...this.args.model.tasks, ...createdItems]
+      .map((item) => editedItems?.get(item.task.id) ?? item)
+      .filter((item) => !deletedIds.has(item.task.id));
+  }
+  get canDelete(): boolean {
+    return this.session.isAdmin;
+  }
+
+  get isDeleting(): boolean {
+    return this.deletingItem !== null;
+  }
+
+  get hasOpenTaskAction(): boolean {
+    return this.isEditing || this.isDeleting;
   }
 
   @action
@@ -222,6 +249,47 @@ export default class TaskList extends Component<TaskListSignature> {
     };
   }
 
+  @action
+  canDeleteTask(item: TaskListItem): boolean {
+    return this.canDelete && this.canEditTask(item);
+  }
+
+  @action
+  startDelete(item: TaskListItem): void {
+    if (!this.canDeleteTask(item) || this.hasOpenTaskAction) {
+      return;
+    }
+
+    this.deleteSuccess = false;
+    this.editSuccess = false;
+    this.deletingItem = item;
+  }
+
+  @action
+  cancelDelete(): void {
+    this.deletingItem = null;
+  }
+
+  @action
+  handleTaskDeleted(id: string): void {
+    const previousIds =
+      this.deletionState?.model === this.args.model
+        ? this.deletionState.ids
+        : [];
+
+    const ids = new Set(previousIds);
+
+    ids.add(id);
+
+    this.deletionState = {
+      model: this.args.model,
+      ids,
+    };
+
+    this.deletingItem = null;
+    this.deleteSuccess = true;
+  }
+
   get canEdit(): boolean {
     return this.session.isAdmin || this.session.isManager;
   }
@@ -241,11 +309,12 @@ export default class TaskList extends Component<TaskListSignature> {
 
   @action
   startEdit(item: TaskListItem): void {
-    if (!this.canEditTask(item) || this.isEditing) {
+    if (!this.canEditTask(item) || this.hasOpenTaskAction) {
       return;
     }
 
     this.editSuccess = false;
+    this.deleteSuccess = false;
     this.editingItem = item;
   }
 
@@ -291,6 +360,23 @@ export default class TaskList extends Component<TaskListSignature> {
           @model={{@model}}
           @onSaved={{this.handleTaskUpdated}}
           @onCancel={{this.cancelEdit}}
+        />
+      {{/if}}
+      {{#if this.deleteSuccess}}
+        <p
+          class="mb-5 text-sm font-medium text-content"
+          role="status"
+          data-test-task-delete-success
+        >
+          {{t "tasks.delete.success"}}
+        </p>
+      {{/if}}
+
+      {{#if this.deletingItem}}
+        <TaskDelete
+          @item={{this.deletingItem}}
+          @onDeleted={{this.handleTaskDeleted}}
+          @onCancel={{this.cancelDelete}}
         />
       {{/if}}
       <div class="rounded-card border border-border bg-surface p-4">
@@ -372,6 +458,9 @@ export default class TaskList extends Component<TaskListSignature> {
               @canEdit={{this.canEditTask item}}
               @editDisabled={{this.isEditing}}
               @onEdit={{this.startEdit}}
+              @canDelete={{this.canDeleteTask item}}
+              @deleteDisabled={{this.hasOpenTaskAction}}
+              @onDelete={{this.startDelete}}
             />
           {{/each}}
         </div>
