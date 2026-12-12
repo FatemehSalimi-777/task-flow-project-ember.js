@@ -258,5 +258,8 @@
   "tasks.comments.conflict": "This comment is missing or has changed. Reload the page before trying again.",
   "tasks.comments.forbidden": "You do not have permission to modify this comment.",
   "tasks.comments.unavailable": "Comments cannot be modified in missing or archived projects.",
-  "tasks.comments.read-only": "Comments are read-only for this task."
+  "tasks.comments.read-only": "Comments are read-only for this task.",
+  "kanban.description": "Visualize tasks and track project progress across workflow stages.",
+  "kanban.empty-column": "No tasks in this column.",
+  "kanban.load-error": "Unable to load the Kanban board."
 }
