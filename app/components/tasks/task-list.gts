@@ -19,6 +19,7 @@ import TaskCreate from 'taskflow/components/tasks/task-create';
 import TaskEdit from 'taskflow/components/tasks/task-edit';
 import TaskDelete from 'taskflow/components/tasks/task-delete';
 import TaskAssign from 'taskflow/components/tasks/task-assign';
+import TaskWorkflow from 'taskflow/components/tasks/task-workflow';
 
 import type SessionService from 'taskflow/services/session';
 
@@ -69,6 +70,10 @@ export default class TaskList extends Component<TaskListSignature> {
   @tracked assigningItem: TaskListItem | null = null;
 
   @tracked assignSuccess = false;
+
+  @tracked workflowItem: TaskListItem | null = null;
+
+  @tracked workflowSuccess = false;
 
   get projectOptions(): SelectOption[] {
     return [
@@ -211,11 +216,20 @@ export default class TaskList extends Component<TaskListSignature> {
   }
 
   get hasOpenTaskAction(): boolean {
-    return this.isEditing || this.isDeleting || this.isAssigning;
+    return (
+      this.isEditing ||
+      this.isDeleting ||
+      this.isAssigning ||
+      this.isUpdatingWorkflow
+    );
   }
 
   get isAssigning(): boolean {
     return this.assigningItem !== null;
+  }
+
+  get isUpdatingWorkflow(): boolean {
+    return this.workflowItem !== null;
   }
 
   @action
@@ -280,6 +294,7 @@ export default class TaskList extends Component<TaskListSignature> {
     this.editSuccess = false;
     this.deletingItem = item;
     this.assignSuccess = false;
+    this.workflowSuccess = false;
   }
 
   @action
@@ -334,6 +349,7 @@ export default class TaskList extends Component<TaskListSignature> {
     this.deleteSuccess = false;
     this.editingItem = item;
     this.assignSuccess = false;
+    this.workflowSuccess = false;
   }
 
   @action
@@ -373,8 +389,8 @@ export default class TaskList extends Component<TaskListSignature> {
     this.assignSuccess = false;
     this.editSuccess = false;
     this.deleteSuccess = false;
-
     this.assigningItem = item;
+    this.workflowSuccess = false;
   }
 
   @action
@@ -388,6 +404,33 @@ export default class TaskList extends Component<TaskListSignature> {
 
     this.assigningItem = null;
     this.assignSuccess = true;
+  }
+
+  @action
+  startWorkflow(item: TaskListItem): void {
+    if (!this.canEditTask(item) || this.hasOpenTaskAction) {
+      return;
+    }
+
+    this.editSuccess = false;
+    this.deleteSuccess = false;
+    this.assignSuccess = false;
+    this.workflowSuccess = false;
+
+    this.workflowItem = item;
+  }
+
+  @action
+  cancelWorkflow(): void {
+    this.workflowItem = null;
+  }
+
+  @action
+  handleWorkflowUpdated(item: TaskListItem): void {
+    this.applyTaskUpdate(item);
+
+    this.workflowItem = null;
+    this.workflowSuccess = true;
   }
 
   <template>
@@ -444,6 +487,24 @@ export default class TaskList extends Component<TaskListSignature> {
           @model={{@model}}
           @onSaved={{this.handleTaskAssigned}}
           @onCancel={{this.cancelAssign}}
+        />
+      {{/if}}
+      {{#if this.workflowSuccess}}
+        <p
+          class="mb-5 text-sm font-medium text-content"
+          role="status"
+          data-test-task-workflow-success
+        >
+          {{t "tasks.workflow.success"}}
+        </p>
+      {{/if}}
+
+      {{#if this.workflowItem}}
+        <TaskWorkflow
+          @item={{this.workflowItem}}
+          @model={{@model}}
+          @onSaved={{this.handleWorkflowUpdated}}
+          @onCancel={{this.cancelWorkflow}}
         />
       {{/if}}
       <div class="rounded-card border border-border bg-surface p-4">
@@ -529,6 +590,7 @@ export default class TaskList extends Component<TaskListSignature> {
               @deleteDisabled={{this.hasOpenTaskAction}}
               @onDelete={{this.startDelete}}
               @onAssign={{this.startAssign}}
+              @onWorkflow={{this.startWorkflow}}
             />
           {{/each}}
         </div>

@@ -225,5 +225,11 @@
   "tasks.assign.hint": "Select an active project member or leave the task unassigned.",
   "tasks.assign.save": "Save assignment",
   "tasks.assign.success": "Task assignment updated successfully.",
-  "tasks.assign.save-error": "Unable to update the task assignment."
+  "tasks.assign.save-error": "Unable to update the task assignment.",
+  "tasks.workflow.title": "Update Status & Priority",
+  "tasks.workflow.action": "Status & Priority",
+  "tasks.workflow.mark-completed": "Mark as completed",
+  "tasks.workflow.hint": "Changes are applied when you save. Changing status moves the task to the end of its destination column.",
+  "tasks.workflow.success": "Task workflow updated successfully.",
+  "tasks.workflow.save-error": "Unable to update the task workflow."
 }

@@ -1397,4 +1397,265 @@ module('Acceptance | tasks', function (hooks) {
 
     assert.strictEqual(current?.assigneeId, 'u-1');
   });
+  test('it updates task priority without changing position or other fields', async function (assert) {
+    this.owner.register('service:api', TaskEditingApi);
+
+    await visit('/tasks');
+
+    const api = this.owner.lookup('service:api');
+
+    const original = (await api.findAll('tasks')).find(
+      (task) => task.id === 't-1',
+    );
+
+    await click('[data-test-task-workflow="t-1"]');
+
+    assert.dom('[data-test-task-workflow-status]').hasValue('completed');
+
+    assert.dom('[data-test-task-workflow-submit]').isDisabled();
+
+    await select('[data-test-task-workflow-priority]', 'urgent');
+
+    await click('[data-test-task-workflow-submit]');
+
+    assert
+      .dom('[data-test-task-card="t-1"] [data-test-task-priority]')
+      .hasText('Urgent');
+
+    assert.dom('[data-test-task-workflow-success]').exists();
+
+    assert.dom('[data-test-task-workflow-form]').doesNotExist();
+
+    const updated = (await api.findAll('tasks')).find(
+      (task) => task.id === 't-1',
+    );
+
+    assert.strictEqual(updated?.priority, 'urgent');
+    assert.strictEqual(updated?.status, original?.status);
+    assert.strictEqual(updated?.position, original?.position);
+    assert.strictEqual(updated?.assigneeId, original?.assigneeId);
+    assert.strictEqual(updated?.title, original?.title);
+    assert.strictEqual(updated?.reporterId, original?.reporterId);
+
+    assert.deepEqual(updated?.tags, original?.tags);
+  });
+  test('it marks a task as completed and updates the active status filter', async function (assert) {
+    this.owner.register('service:api', TaskEditingApi);
+
+    await visit('/tasks');
+
+    await select('[data-test-task-project-filter]', 'p-1');
+
+    await select('[data-test-task-status-filter]', 'todo');
+
+    assert.dom('[data-test-task-card="t-3"]').exists();
+
+    const api = this.owner.lookup('service:api');
+
+    const tasks = await api.findAll('tasks');
+
+    const expectedPosition =
+      tasks
+        .filter(
+          (task) =>
+            task.projectId === 'p-1' &&
+            task.status === 'completed' &&
+            task.id !== 't-3',
+        )
+        .reduce((max, task) => Math.max(max, task.position), 0) + 1000;
+
+    await click('[data-test-task-workflow="t-3"]');
+
+    await click('[data-test-task-mark-completed]');
+
+    assert.dom('[data-test-task-workflow-status]').hasValue('completed');
+
+    const beforeSave = (await api.findAll('tasks')).find(
+      (task) => task.id === 't-3',
+    );
+
+    assert.strictEqual(beforeSave?.status, 'todo');
+
+    await click('[data-test-task-workflow-submit]');
+
+    assert.dom('[data-test-task-status-filter]').hasValue('todo');
+
+    assert.dom('[data-test-task-card="t-3"]').doesNotExist();
+
+    assert.dom('[data-test-tasks-empty]').exists();
+
+    await select('[data-test-task-status-filter]', 'completed');
+
+    assert.dom('[data-test-task-card="t-3"]').exists();
+
+    assert
+      .dom('[data-test-task-card="t-3"] [data-test-task-status]')
+      .hasText('Completed');
+
+    const updated = (await api.findAll('tasks')).find(
+      (task) => task.id === 't-3',
+    );
+
+    assert.strictEqual(updated?.status, 'completed');
+
+    assert.strictEqual(updated?.position, expectedPosition);
+
+    assert.strictEqual(updated?.priority, beforeSave?.priority);
+  });
+  test('it allows managers to reopen completed tasks', async function (assert) {
+    localStorage.setItem(
+      SESSION_STORAGE_KEY,
+      JSON.stringify({
+        id: 'u-2',
+        name: 'Ali Mohammadi',
+        email: 'ali@example.com',
+        role: 'manager',
+      }),
+    );
+
+    this.owner.register('service:api', TaskEditingApi);
+
+    await visit('/tasks');
+
+    await click('[data-test-task-workflow="t-1"]');
+
+    assert.dom('[data-test-task-mark-completed]').isDisabled();
+
+    await select('[data-test-task-workflow-status]', 'in-progress');
+
+    await select('[data-test-task-workflow-priority]', 'medium');
+
+    await click('[data-test-task-workflow-submit]');
+
+    const api = this.owner.lookup('service:api');
+
+    const updated = (await api.findAll('tasks')).find(
+      (task) => task.id === 't-1',
+    );
+
+    assert.strictEqual(updated?.status, 'in-progress');
+
+    assert.strictEqual(updated?.priority, 'medium');
+
+    assert.dom('[data-test-task-workflow-success]').exists();
+
+    assert.dom('[data-test-delete-task]').doesNotExist();
+  });
+  test('it cancels workflow updates without changing task data', async function (assert) {
+    this.owner.register('service:api', TaskEditingApi);
+
+    await visit('/tasks');
+
+    const api = this.owner.lookup('service:api');
+
+    const original = (await api.findAll('tasks')).find(
+      (task) => task.id === 't-3',
+    );
+
+    await click('[data-test-task-workflow="t-3"]');
+
+    await select('[data-test-task-workflow-status]', 'review');
+
+    await select('[data-test-task-workflow-priority]', 'urgent');
+
+    assert.dom('[data-test-edit-task="t-3"]').isDisabled();
+
+    assert.dom('[data-test-assign-task="t-3"]').isDisabled();
+
+    assert.dom('[data-test-delete-task="t-3"]').isDisabled();
+
+    await click('[data-test-task-workflow-cancel]');
+
+    assert.dom('[data-test-task-workflow-form]').doesNotExist();
+
+    const current = (await api.findAll('tasks')).find(
+      (task) => task.id === 't-3',
+    );
+
+    assert.deepEqual(current, original);
+  });
+  test('it prevents members from changing task workflow', async function (assert) {
+    localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(MEMBER_USER));
+
+    this.owner.register('service:api', TaskEditingApi);
+
+    await visit('/tasks');
+
+    assert.dom('[data-test-task-workflow]').doesNotExist();
+
+    assert.dom('[data-test-task-workflow-form]').doesNotExist();
+
+    assert.dom('[data-test-task-card]').exists({
+      count: 4,
+    });
+
+    assert.dom('[data-test-task-status-filter]').exists();
+
+    assert.dom('[data-test-task-priority-filter]').exists();
+  });
+  test('it handles workflow update errors without losing selected values', async function (assert) {
+    this.owner.register('service:api', FailingTaskEditingApi);
+
+    await visit('/tasks');
+
+    await click('[data-test-task-workflow="t-3"]');
+
+    await select('[data-test-task-workflow-status]', 'review');
+
+    await select('[data-test-task-workflow-priority]', 'urgent');
+
+    await click('[data-test-task-workflow-submit]');
+
+    assert
+      .dom('[data-test-task-workflow-error]')
+      .hasText('Unable to update the task workflow.');
+
+    assert.dom('[data-test-task-workflow-status]').hasValue('review');
+
+    assert.dom('[data-test-task-workflow-priority]').hasValue('urgent');
+
+    assert.dom('[data-test-task-workflow-form]').exists();
+
+    const api = this.owner.lookup('service:api');
+
+    const current = (await api.findAll('tasks')).find(
+      (task) => task.id === 't-3',
+    );
+
+    assert.strictEqual(current?.status, 'todo');
+
+    assert.strictEqual(current?.priority, 'medium');
+  });
+  test('it prevents workflow changes when a task has been externally updated', async function (assert) {
+    this.owner.register('service:api', TaskEditingApi);
+
+    await visit('/tasks');
+
+    await click('[data-test-task-workflow="t-3"]');
+
+    const api = this.owner.lookup('service:api');
+
+    await api.updateRecord('tasks', 't-3', {
+      title: 'Externally updated task',
+      updatedAt: '2030-01-01T10:00:00Z',
+    });
+
+    await select('[data-test-task-workflow-status]', 'completed');
+
+    await click('[data-test-task-workflow-submit]');
+
+    assert
+      .dom('[data-test-task-workflow-error]')
+      .includesText('This task has changed.');
+
+    assert.dom('[data-test-task-workflow-form]').exists();
+
+    const current = (await api.findAll('tasks')).find(
+      (task) => task.id === 't-3',
+    );
+
+    assert.strictEqual(current?.title, 'Externally updated task');
+
+    assert.strictEqual(current?.status, 'todo');
+  });
 });

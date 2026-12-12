@@ -24,6 +24,7 @@ import {
 } from 'taskflow/types/tasks';
 
 import type { CreatePayload, Project, User } from 'taskflow/types/entities';
+import { getNextTaskPosition } from 'taskflow/utils/task-position';
 
 interface TaskCreateSignature {
   Args: {
@@ -290,11 +291,7 @@ export default class TaskCreate extends Component<TaskCreateSignature> {
       }
 
       // Append to the end of the corresponding status column.
-      const lastPosition = tasks
-        .filter(
-          (task) => task.projectId === project.id && task.status === status,
-        )
-        .reduce((max, task) => Math.max(max, task.position), 0);
+      const position = getNextTaskPosition(tasks, project.id, status);
 
       const now = new Date().toISOString();
 
@@ -307,7 +304,7 @@ export default class TaskCreate extends Component<TaskCreateSignature> {
         assigneeId: assignee?.id ?? null,
         reporterId: reporter.id,
         tags,
-        position: lastPosition + 1000,
+        position,
         estimatedHours,
         dueDate: dueDate || null,
         createdAt: now,

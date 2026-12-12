@@ -24,6 +24,7 @@ import {
 } from 'taskflow/types/tasks';
 
 import type { Task, UpdatePayload } from 'taskflow/types/entities';
+import { getNextTaskPosition } from 'taskflow/utils/task-position';
 
 interface TaskEditSignature {
   Args: {
@@ -312,16 +313,12 @@ export default class TaskEdit extends Component<TaskEditSignature> {
 
       // Preserve position unless the Kanban column changes.
       if (status !== current.status) {
-        const lastPosition = tasks
-          .filter(
-            (task) =>
-              task.id !== current.id &&
-              task.projectId === current.projectId &&
-              task.status === status,
-          )
-          .reduce((max, task) => Math.max(max, task.position), 0);
-
-        payload.position = lastPosition + 1000;
+        payload.position = getNextTaskPosition(
+          tasks,
+          current.projectId,
+          status,
+          current.id,
+        );
       }
 
       const updatedTask = await this.api.updateRecord(
