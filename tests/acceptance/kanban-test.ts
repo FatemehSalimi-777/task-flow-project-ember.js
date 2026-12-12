@@ -25,7 +25,12 @@ import {
 
 import { SESSION_STORAGE_KEY } from 'taskflow/types/session';
 
-import type { EntityMap, ResourceName } from 'taskflow/types/entities';
+import type {
+  EntityMap,
+  ResourceName,
+  Task,
+  UpdatePayload,
+} from 'taskflow/types/entities';
 
 class ArchivedKanbanApi extends MockApiService {
   override async findAll<K extends ResourceName>(
@@ -90,12 +95,97 @@ module('Acceptance | kanban', function (hooks) {
   hooks.beforeEach(function () {
     restoreSession = isolateSession(ADMIN_USER);
 
-    this.owner.register('service:api', MockApiService);
+    this.owner.register('service:api', KanbanPersistenceApi);
   });
 
   hooks.afterEach(function () {
     restoreSession();
   });
+
+  class KanbanPersistenceApi extends MockApiService {
+    private updatedTasks = new Map<string, Task>();
+
+    patchCount = 0;
+
+    override async findAll<K extends ResourceName>(
+      resource: K,
+    ): Promise<EntityMap[K][]> {
+      const records = await super.findAll(resource);
+
+      const replacements: Partial<{
+        [P in ResourceName]: EntityMap[P][];
+      }> = {
+        tasks: [...this.updatedTasks.values()],
+      };
+
+      const updatedRecords: EntityMap[K][] = replacements[resource] ?? [];
+
+      const updatedById = new Map(
+        updatedRecords.map((record) => [record.id, record]),
+      );
+
+      return records.map((record) => updatedById.get(record.id) ?? record);
+    }
+
+    private async getStoredTask(id: string): Promise<Task> {
+      const originalTasks = await super.findAll('tasks');
+
+      const task =
+        this.updatedTasks.get(id) ??
+        originalTasks.find((item) => item.id === id);
+
+      if (!task) {
+        throw new Error('Task not found');
+      }
+
+      return task;
+    }
+
+    async updateRecord(
+      resource: ResourceName,
+      id: string,
+      payload: UpdatePayload<'tasks'>,
+    ): Promise<Task> {
+      if (resource !== 'tasks') {
+        throw new Error('Unsupported resource');
+      }
+
+      const current = await this.getStoredTask(id);
+
+      const updated: Task = {
+        ...current,
+        ...payload,
+      };
+
+      this.patchCount += 1;
+
+      this.updatedTasks.set(id, updated);
+
+      return updated;
+    }
+
+    async simulateExternalChange(id: string): Promise<void> {
+      const current = await this.getStoredTask(id);
+
+      const updated: Task = {
+        ...current,
+
+        priority: 'urgent',
+
+        updatedAt: new Date(
+          new Date(current.updatedAt).getTime() + 1000,
+        ).toISOString(),
+      };
+
+      this.updatedTasks.set(id, updated);
+    }
+  }
+
+  class FailingKanbanPersistenceApi extends KanbanPersistenceApi {
+    override updateRecord(): Promise<Task> {
+      return Promise.reject(new Error('Task update failed'));
+    }
+  }
 
   test('it displays tasks in their corresponding workflow columns', async function (assert) {
     await visit('/kanban');
@@ -333,24 +423,24 @@ module('Acceptance | kanban', function (hooks) {
 
     assert.dom('[data-test-reset-kanban-filters]').doesNotExist();
   });
-  test('it moves a task between workflow columns locally', async function (assert) {
+  test('it persists task movements through the API', async function (assert) {
     await visit('/kanban');
 
-    const transfer = new DataTransfer();
+    const api = this.owner.lookup('service:api');
 
-    assert
-      .dom('[data-test-kanban-card="t-3"]')
-      .hasAttribute('draggable', 'true');
+    const originalTasks = await api.findAll('tasks');
+
+    const original = originalTasks.find((task) => task.id === 't-3');
+
+    const destinationTask = originalTasks.find((task) => task.id === 't-2');
+
+    const transfer = new DataTransfer();
 
     await dispatchDragEvent(
       '[data-test-kanban-card="t-3"]',
       'dragstart',
       transfer,
     );
-
-    assert
-      .dom('[data-test-kanban-card="t-3"]')
-      .hasAttribute('data-test-kanban-dragging', 'true');
 
     await dispatchDragEvent(
       '[data-test-kanban-column="in-progress"]',
@@ -388,19 +478,50 @@ module('Acceptance | kanban', function (hooks) {
       )
       .hasText('2');
 
-    assert.dom('[data-test-kanban-local-preview]').exists();
+    assert.dom('[data-test-kanban-move-success]').exists();
 
-    assert
-      .dom('[data-test-kanban-column="in-progress"]')
-      .hasAttribute('data-test-kanban-drop-target', 'false');
+    assert.dom('[data-test-kanban-move-loading]').doesNotExist();
 
-    // Local changes must not survive route re-entry.
+    const savedTasks = await api.findAll('tasks');
+
+    const saved = savedTasks.find((task) => task.id === 't-3');
+
+    assert.strictEqual(saved?.status, 'in-progress');
+
+    assert.strictEqual(
+      saved?.position,
+      (destinationTask?.position ?? 0) + 1000,
+    );
+
+    assert.notStrictEqual(saved?.updatedAt, original?.updatedAt);
+
+    assert.strictEqual(saved?.title, original?.title);
+
+    assert.strictEqual(saved?.description, original?.description);
+
+    assert.strictEqual(saved?.priority, original?.priority);
+
+    assert.strictEqual(saved?.assigneeId, original?.assigneeId);
+
+    assert.strictEqual(saved?.projectId, original?.projectId);
+
+    assert.strictEqual(saved?.reporterId, original?.reporterId);
+
+    assert.strictEqual(saved?.createdAt, original?.createdAt);
+
+    // Verify that the saved status survives route re-entry.
     await visit('/tasks');
     await visit('/kanban');
 
     assert
-      .dom('[data-test-kanban-column="todo"] [data-test-kanban-card="t-3"]')
+      .dom(
+        '[data-test-kanban-column="in-progress"] [data-test-kanban-card="t-3"]',
+      )
       .exists();
+
+    assert
+      .dom('[data-test-kanban-column="todo"] [data-test-kanban-card="t-3"]')
+      .doesNotExist();
   });
   test('it clears drag state when dragging is cancelled', async function (assert) {
     await visit('/kanban');
@@ -437,7 +558,7 @@ module('Acceptance | kanban', function (hooks) {
       .dom('[data-test-kanban-column="todo"] [data-test-kanban-card="t-3"]')
       .exists();
 
-    assert.dom('[data-test-kanban-local-preview]').doesNotExist();
+    assert.dom('[data-test-kanban-move-success]').doesNotExist();
   });
   test('it ignores dropping a task into its current column', async function (assert) {
     await visit('/kanban');
@@ -589,5 +710,178 @@ module('Acceptance | kanban', function (hooks) {
     assert
       .dom('[data-test-kanban-card="t-3"]')
       .hasAttribute('data-test-kanban-dragging', 'false');
+  });
+  test('it keeps the original card position when the API update fails', async function (assert) {
+    this.owner.register('service:api', FailingKanbanPersistenceApi);
+
+    await visit('/kanban');
+
+    const transfer = new DataTransfer();
+
+    await dispatchDragEvent(
+      '[data-test-kanban-card="t-3"]',
+      'dragstart',
+      transfer,
+    );
+
+    await dispatchDragEvent(
+      '[data-test-kanban-column="in-progress"]',
+      'dragover',
+      transfer,
+    );
+
+    await dispatchDragEvent(
+      '[data-test-kanban-column="in-progress"]',
+      'drop',
+      transfer,
+    );
+
+    assert.dom('[data-test-kanban-move-error]').exists();
+
+    assert.dom('[data-test-kanban-move-success]').doesNotExist();
+
+    assert.dom('[data-test-kanban-move-loading]').doesNotExist();
+
+    assert
+      .dom('[data-test-kanban-column="todo"] [data-test-kanban-card="t-3"]')
+      .exists();
+
+    assert
+      .dom(
+        '[data-test-kanban-column="in-progress"] [data-test-kanban-card="t-3"]',
+      )
+      .doesNotExist();
+
+    assert
+      .dom('[data-test-kanban-card="t-3"]')
+      .hasAttribute('draggable', 'true');
+
+    const api = this.owner.lookup('service:api');
+
+    const tasks = await api.findAll('tasks');
+
+    const task = tasks.find((item) => item.id === 't-3');
+
+    assert.strictEqual(task?.status, 'todo');
+  });
+  test('it rejects task movements when the saved task has changed', async function (assert) {
+    await visit('/kanban');
+
+    const api = this.owner.lookup('service:api');
+
+    if (!(api instanceof KanbanPersistenceApi)) {
+      throw new Error('Unexpected API service');
+    }
+
+    await api.simulateExternalChange('t-3');
+
+    const transfer = new DataTransfer();
+
+    await dispatchDragEvent(
+      '[data-test-kanban-card="t-3"]',
+      'dragstart',
+      transfer,
+    );
+
+    await dispatchDragEvent(
+      '[data-test-kanban-column="completed"]',
+      'dragover',
+      transfer,
+    );
+
+    await dispatchDragEvent(
+      '[data-test-kanban-column="completed"]',
+      'drop',
+      transfer,
+    );
+
+    assert.dom('[data-test-kanban-move-error]').exists();
+
+    assert.dom('[data-test-kanban-move-success]').doesNotExist();
+
+    assert
+      .dom('[data-test-kanban-column="todo"] [data-test-kanban-card="t-3"]')
+      .exists();
+
+    assert.strictEqual(
+      api.patchCount,
+      0,
+      'No PATCH should be sent for stale task data',
+    );
+
+    const tasks = await api.findAll('tasks');
+
+    const task = tasks.find((item) => item.id === 't-3');
+
+    assert.strictEqual(task?.status, 'todo');
+    assert.strictEqual(task?.priority, 'urgent');
+  });
+  test('it supports multiple persisted movements of the same task', async function (assert) {
+    await visit('/kanban');
+
+    const firstTransfer = new DataTransfer();
+
+    await dispatchDragEvent(
+      '[data-test-kanban-card="t-3"]',
+      'dragstart',
+      firstTransfer,
+    );
+
+    await dispatchDragEvent(
+      '[data-test-kanban-column="in-progress"]',
+      'drop',
+      firstTransfer,
+    );
+
+    assert
+      .dom(
+        '[data-test-kanban-column="in-progress"] [data-test-kanban-card="t-3"]',
+      )
+      .exists();
+
+    const secondTransfer = new DataTransfer();
+
+    await dispatchDragEvent(
+      '[data-test-kanban-card="t-3"]',
+      'dragstart',
+      secondTransfer,
+    );
+
+    await dispatchDragEvent(
+      '[data-test-kanban-column="completed"]',
+      'drop',
+      secondTransfer,
+    );
+
+    assert
+      .dom(
+        '[data-test-kanban-column="completed"] [data-test-kanban-card="t-3"]',
+      )
+      .exists();
+
+    assert.dom('[data-test-kanban-move-error]').doesNotExist();
+
+    assert.dom('[data-test-kanban-move-success]').exists();
+
+    const api = this.owner.lookup('service:api');
+
+    if (!(api instanceof KanbanPersistenceApi)) {
+      throw new Error('Unexpected API service');
+    }
+
+    assert.strictEqual(api.patchCount, 2);
+
+    const tasks = await api.findAll('tasks');
+
+    const movedTask = tasks.find((item) => item.id === 't-3');
+
+    const existingTask = tasks.find((item) => item.id === 't-1');
+
+    assert.strictEqual(movedTask?.status, 'completed');
+
+    assert.strictEqual(
+      movedTask?.position,
+      (existingTask?.position ?? 0) + 1000,
+    );
   });
 });

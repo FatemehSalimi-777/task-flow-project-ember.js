@@ -262,6 +262,10 @@
   "kanban.description": "Visualize tasks and track project progress across workflow stages.",
   "kanban.empty-column": "No tasks in this column.",
   "kanban.load-error": "Unable to load the Kanban board.",
-  "kanban.drag-hint": "Drag a task card into another column to change its status temporarily.",
-  "kanban.drag-preview": "Changes are temporary and have not been saved. Reloading the board will restore saved tasks."
+  "kanban.drag-hint": "Drag a task card into another column to update its status.",
+  "kanban.move-saving": "Saving task position...",
+  "kanban.move-success": "Task moved successfully.",
+  "kanban.move-error": "Unable to confirm the task update. Reload the board to verify its saved status.",
+  "kanban.move-conflict": "This task has changed since the board was loaded. Reload the board before trying again.",
+  "kanban.move-forbidden": "You do not have permission to move this task, or its project is unavailable."
 }

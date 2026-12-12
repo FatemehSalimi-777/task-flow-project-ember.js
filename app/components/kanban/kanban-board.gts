@@ -6,6 +6,7 @@ import { t } from 'ember-intl';
 
 import type IntlService from 'ember-intl/services/intl';
 import type SessionService from 'taskflow/services/session';
+import type ApiService from 'taskflow/services/api';
 
 import Input from 'taskflow/components/ui/input';
 import Button from 'taskflow/components/ui/button';
@@ -23,9 +24,9 @@ import type {
   KanbanDragState,
 } from 'taskflow/types/kanban';
 
-import { buildKanbanColumns } from 'taskflow/utils/kanban-columns';
+import type { Task, TaskStatus, UpdatePayload } from 'taskflow/types/entities';
 
-import type { TaskStatus } from 'taskflow/types/entities';
+import { buildKanbanColumns } from 'taskflow/utils/kanban-columns';
 
 import { getNextTaskPosition } from 'taskflow/utils/task-position';
 
@@ -40,6 +41,7 @@ interface KanbanBoardSignature {
 export default class KanbanBoard extends Component<KanbanBoardSignature> {
   @service declare intl: IntlService;
   @service declare session: SessionService;
+  @service declare api: ApiService;
 
   @tracked search = '';
   @tracked projectId = '';
@@ -48,27 +50,17 @@ export default class KanbanBoard extends Component<KanbanBoardSignature> {
 
   @tracked dragState: KanbanDragState | null = null;
 
-  @tracked localMoveState: {
+  @tracked savedMoveState: {
     model: KanbanModel;
     items: Map<string, TaskListItem>;
   } | null = null;
 
-  get projectOptions(): SelectOption[] {
-    return [
-      {
-        value: '',
-        label: this.intl.t('tasks.all-projects'),
-      },
-
-      ...this.args.model.projects.map((project) => ({
-        value: project.id,
-        label: project.name,
-      })),
-    ];
-  }
+  @tracked isMoving = false;
+  @tracked moveErrorKey = '';
+  @tracked moveSuccess = false;
 
   get allTasks(): TaskListItem[] {
-    const state = this.localMoveState;
+    const state = this.savedMoveState;
 
     const movedItems = state?.model === this.args.model ? state.items : null;
 
@@ -93,14 +85,22 @@ export default class KanbanBoard extends Component<KanbanBoardSignature> {
     return this.allTasks.find((item) => item.task.id === state.taskId) ?? null;
   }
 
-  get hasLocalMoves(): boolean {
-    const state = this.localMoveState;
-
-    return state?.model === this.args.model && state.items.size > 0;
-  }
-
   get hasDraggableTasks(): boolean {
     return this.filteredTasks.some((item) => this.canDragItem(item));
+  }
+
+  get projectOptions(): SelectOption[] {
+    return [
+      {
+        value: '',
+        label: this.intl.t('tasks.all-projects'),
+      },
+
+      ...this.args.model.projects.map((project) => ({
+        value: project.id,
+        label: project.name,
+      })),
+    ];
   }
 
   get priorityOptions(): SelectOption[] {
@@ -189,6 +189,10 @@ export default class KanbanBoard extends Component<KanbanBoardSignature> {
 
   @action
   canDragItem(item: TaskListItem): boolean {
+    if (this.isMoving) {
+      return false;
+    }
+
     const project = this.args.model.projects.find(
       (project) => project.id === item.task.projectId,
     );
@@ -220,41 +224,147 @@ export default class KanbanBoard extends Component<KanbanBoardSignature> {
     return item;
   }
 
-  private applyLocalMove(item: TaskListItem, status: TaskStatus): void {
-    const task = item.task;
-
-    const position = getNextTaskPosition(
-      this.allTasks.map((entry) => entry.task),
-      task.projectId,
-      status,
-      task.id,
+  private canContinueMove(model: KanbanModel, userId: string): boolean {
+    return (
+      !this.isDestroying &&
+      !this.isDestroyed &&
+      this.args.model === model &&
+      this.session.user?.id === userId
     );
+  }
 
+  private applySavedMove(
+    item: TaskListItem,
+    savedTask: Task,
+    model: KanbanModel,
+  ): void {
     const updatedItem: TaskListItem = {
       ...item,
 
-      task: {
-        ...task,
-        status,
-        position,
-      },
+      task: savedTask,
 
-      statusKey: `dashboard.status.${status}`,
+      statusKey: `dashboard.status.${savedTask.status}`,
+      priorityKey: `projects.priority.${savedTask.priority}`,
     };
 
     const previousItems =
-      this.localMoveState?.model === this.args.model
-        ? this.localMoveState.items
+      this.savedMoveState?.model === model
+        ? this.savedMoveState.items
         : undefined;
 
     const items = new Map<string, TaskListItem>(previousItems);
 
-    items.set(task.id, updatedItem);
+    items.set(savedTask.id, updatedItem);
 
-    this.localMoveState = {
-      model: this.args.model,
+    this.savedMoveState = {
+      model,
       items,
     };
+  }
+
+  private async persistMove(
+    item: TaskListItem,
+    status: TaskStatus,
+  ): Promise<void> {
+    const userId = this.session.user?.id;
+
+    if (!userId || !this.canDragItem(item)) {
+      return;
+    }
+
+    const model = this.args.model;
+    const original = item.task;
+
+    this.isMoving = true;
+    this.moveErrorKey = '';
+    this.moveSuccess = false;
+
+    try {
+      // Load the latest records before calculating position.
+      const [tasks, projects] = await Promise.all([
+        this.api.findAll('tasks'),
+        this.api.findAll('projects'),
+      ]);
+
+      if (!this.canContinueMove(model, userId)) {
+        return;
+      }
+
+      const current = tasks.find((task) => task.id === original.id);
+
+      if (!current) {
+        this.moveErrorKey = 'tasks.edit.not-found';
+        return;
+      }
+
+      // Reject stale board data.
+      if (
+        current.updatedAt !== original.updatedAt ||
+        current.projectId !== original.projectId ||
+        current.status !== original.status ||
+        current.position !== original.position
+      ) {
+        this.moveErrorKey = 'kanban.move-conflict';
+        return;
+      }
+
+      const project = projects.find(
+        (project) => project.id === current.projectId,
+      );
+
+      // Check the latest project state and user role.
+      if (
+        !canPerformTaskActionInProject(
+          this.session.user?.role,
+          'workflow',
+          project,
+        )
+      ) {
+        this.moveErrorKey = 'kanban.move-forbidden';
+        return;
+      }
+
+      if (current.status === status) {
+        return;
+      }
+
+      const position = getNextTaskPosition(
+        tasks,
+        current.projectId,
+        status,
+        current.id,
+      );
+
+      const payload: UpdatePayload<'tasks'> = {
+        status,
+        position,
+        updatedAt: new Date().toISOString(),
+      };
+
+      // Persist only workflow-related fields.
+      const savedTask = await this.api.updateRecord(
+        'tasks',
+        current.id,
+        payload,
+      );
+
+      if (!this.canContinueMove(model, userId)) {
+        return;
+      }
+
+      // Update the board using the actual API response.
+      this.applySavedMove(item, savedTask, model);
+
+      this.moveSuccess = true;
+    } catch {
+      if (this.canContinueMove(model, userId)) {
+        this.moveErrorKey = 'kanban.move-error';
+      }
+    } finally {
+      if (!this.isDestroying && !this.isDestroyed) {
+        this.isMoving = false;
+      }
+    }
   }
 
   @action
@@ -270,6 +380,9 @@ export default class KanbanBoard extends Component<KanbanBoardSignature> {
       this.dragState = null;
       return;
     }
+
+    this.moveErrorKey = '';
+    this.moveSuccess = false;
 
     transfer.effectAllowed = 'move';
 
@@ -339,7 +452,7 @@ export default class KanbanBoard extends Component<KanbanBoardSignature> {
   }
 
   @action
-  dropOnColumn(status: TaskStatus, event: DragEvent): void {
+  async dropOnColumn(status: TaskStatus, event: DragEvent): Promise<void> {
     if (!this.activeDrag) {
       return;
     }
@@ -356,7 +469,7 @@ export default class KanbanBoard extends Component<KanbanBoardSignature> {
       return;
     }
 
-    this.applyLocalMove(item, status);
+    await this.persistMove(item, status);
   }
 
   @action
@@ -456,24 +569,46 @@ export default class KanbanBoard extends Component<KanbanBoardSignature> {
         {{/if}}
       </div>
 
+      {{#if this.isMoving}}
+        <div
+          class="mb-4 flex items-center gap-3 rounded-input border border-border bg-surface-hover p-3 text-sm text-content"
+          role="status"
+          data-test-kanban-move-loading
+        >
+          <span
+            class="size-4 rounded-full border-2 border-brand border-e-transparent motion-safe:animate-spin"
+            aria-hidden="true"
+          ></span>
+
+          {{t "kanban.move-saving"}}
+        </div>
+      {{else if this.moveErrorKey}}
+        <div
+          class="mb-4 rounded-input border border-danger bg-danger-soft p-3 text-sm text-danger"
+          role="alert"
+          data-test-kanban-move-error
+        >
+          {{t this.moveErrorKey}}
+        </div>
+      {{else if this.moveSuccess}}
+        <p
+          class="mb-4 text-sm font-medium text-content"
+          role="status"
+          data-test-kanban-move-success
+        >
+          {{t "kanban.move-success"}}
+        </p>
+      {{else if this.hasDraggableTasks}}
+        <p class="mb-4 text-sm text-muted">
+          {{t "kanban.drag-hint"}}
+        </p>
+      {{/if}}
+
       <div
         class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4"
+        aria-busy={{this.isMoving}}
         data-test-kanban-board
       >
-
-        {{#if this.hasLocalMoves}}
-          <p
-            class="mb-4 rounded-input border border-border bg-surface-hover p-3 text-sm text-muted"
-            role="status"
-            data-test-kanban-local-preview
-          >
-            {{t "kanban.drag-preview"}}
-          </p>
-        {{else if this.hasDraggableTasks}}
-          <p class="mb-4 text-sm text-muted">
-            {{t "kanban.drag-hint"}}
-          </p>
-        {{/if}}
         {{#each this.columns key="status" as |column|}}
           <KanbanColumnComponent
             @column={{column}}
