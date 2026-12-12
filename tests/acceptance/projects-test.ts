@@ -920,4 +920,92 @@ module('Acceptance | projects', function (hooks) {
 
     assert.true(projects.some((project) => project.id === 'p-1'));
   });
+  test('it cancels cascade deletion after reviewing dependencies', async function (assert) {
+    this.owner.register('service:api', CascadeProjectApi);
+
+    await visit('/projects');
+
+    await click('[data-test-archive-project="p-1"]');
+    await click('[data-test-project-lifecycle-confirm]');
+
+    await click('[data-test-delete-project="p-1"]');
+    await click('[data-test-project-lifecycle-confirm]');
+
+    assert.dom('[data-test-cascade-preview]').exists();
+
+    assert.dom('[data-test-cascade-total]').hasText('7');
+
+    await click('[data-test-project-lifecycle-cancel]');
+
+    assert.dom('[data-test-project-lifecycle]').doesNotExist();
+
+    assert.dom('[data-test-project-card="p-1"]').exists();
+
+    const api = this.owner.lookup('service:api');
+
+    const [projects, tasks, comments, logs, notifications] = await Promise.all([
+      api.findAll('projects'),
+      api.findAll('tasks'),
+      api.findAll('comments'),
+      api.findAll('activityLogs'),
+      api.findAll('notifications'),
+    ]);
+
+    assert.true(projects.some((project) => project.id === 'p-1'));
+
+    assert.strictEqual(
+      tasks.filter((task) => task.projectId === 'p-1').length,
+      3,
+    );
+
+    assert.true(comments.some((comment) => comment.id === 'cascade-c-1'));
+
+    assert.true(logs.some((log) => log.id === 'a-1'));
+
+    assert.true(
+      notifications.some((notification) => notification.id === 'cascade-n-1'),
+    );
+  });
+  test('it requires confirmation again when cascade dependencies change', async function (assert) {
+    this.owner.register('service:api', CascadeProjectApi);
+
+    await visit('/projects');
+
+    await click('[data-test-archive-project="p-1"]');
+    await click('[data-test-project-lifecycle-confirm]');
+
+    await click('[data-test-delete-project="p-1"]');
+    await click('[data-test-project-lifecycle-confirm]');
+
+    assert.dom('[data-test-cascade-total]').hasText('7');
+
+    const api = this.owner.lookup('service:api');
+
+    // Simulate an external change to related records.
+    await api.deleteRecord('notifications', 'cascade-n-1');
+
+    await click('[data-test-project-lifecycle-confirm]');
+
+    assert.dom('[data-test-project-card="p-1"]').exists();
+
+    assert
+      .dom('[data-test-project-lifecycle-error]')
+      .includesText('Related records have changed.');
+
+    assert.dom('[data-test-cascade-total]').hasText('6');
+
+    const tasks = await api.findAll('tasks');
+
+    assert.strictEqual(
+      tasks.filter((task) => task.projectId === 'p-1').length,
+      3,
+    );
+
+    // Confirm the updated deletion plan.
+    await click('[data-test-project-lifecycle-confirm]');
+
+    assert.dom('[data-test-project-card="p-1"]').doesNotExist();
+
+    assert.dom('[data-test-project-card="p-2"]').exists();
+  });
 });
