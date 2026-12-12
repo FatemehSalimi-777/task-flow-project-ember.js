@@ -26,6 +26,8 @@ import {
 } from 'taskflow/tests/helpers/mock-session';
 
 import { SESSION_STORAGE_KEY } from 'taskflow/types/session';
+import { LOCALE_STORAGE_KEY } from 'taskflow/types/locale';
+import { THEME_STORAGE_KEY } from 'taskflow/types/theme';
 
 import type {
   EntityMap,
@@ -1539,5 +1541,141 @@ module('Acceptance | kanban', function (hooks) {
     assert
       .dom('[data-test-kanban-move-later]')
       .hasAttribute('aria-disabled', 'true');
+  });
+  test('it renders the responsive board with semantic status colors', async function (assert) {
+    await visit('/kanban');
+
+    assert
+      .dom('[data-test-kanban-scroll-region]')
+      .exists()
+      .hasAttribute('role', 'region')
+      .hasAttribute('tabindex', '0')
+      .hasClass('overflow-x-auto');
+
+    assert
+      .dom('[data-test-kanban-board]')
+      .hasClass('grid-cols-1')
+      .hasClass('sm:grid-cols-4');
+
+    assert
+      .dom('[data-test-kanban-column="todo"] [data-test-kanban-column-title]')
+      .hasClass('bg-surface-hover')
+      .hasClass('text-muted');
+
+    assert
+      .dom(
+        '[data-test-kanban-column="in-progress"] [data-test-kanban-column-title]',
+      )
+      .hasClass('bg-info-soft')
+      .hasClass('text-info');
+
+    assert
+      .dom('[data-test-kanban-column="review"] [data-test-kanban-column-title]')
+      .hasClass('bg-warning-soft')
+      .hasClass('text-warning');
+
+    assert
+      .dom(
+        '[data-test-kanban-column="completed"] [data-test-kanban-column-title]',
+      )
+      .hasClass('bg-success-soft')
+      .hasClass('text-success');
+
+    assert
+      .dom('[data-test-kanban-card="t-1"] [data-test-kanban-card-priority]')
+      .hasClass('bg-warning-soft')
+      .hasClass('text-warning');
+  });
+  test('it supports Persian localization and RTL layout', async function (assert) {
+    const previousLocale = localStorage.getItem(LOCALE_STORAGE_KEY);
+
+    const previousLang = document.documentElement.lang;
+    const previousDirection = document.documentElement.dir;
+
+    try {
+      await visit('/kanban');
+
+      await select('[data-test-language-select]', 'fa-ir');
+
+      assert.strictEqual(document.documentElement.dir, 'rtl');
+
+      assert.strictEqual(document.documentElement.lang, 'fa-ir');
+
+      assert.dom('[data-test-page-title]').hasText('برد کانبان');
+
+      assert
+        .dom('[data-test-kanban-scroll-region]')
+        .hasAttribute('aria-label', 'برد کانبان گردش کار');
+
+      assert.dom('[data-test-kanban-column]').exists({ count: 4 });
+
+      assert.dom('[data-test-kanban-card]').exists({ count: 4 });
+
+      assert.dom('#kanban-move-controls-title').hasText('جابه‌جایی وظیفه');
+
+      await select('[data-test-language-select]', 'en-us');
+
+      assert.strictEqual(document.documentElement.dir, 'ltr');
+
+      assert
+        .dom('[data-test-kanban-scroll-region]')
+        .hasAttribute('aria-label', 'Kanban workflow board');
+    } finally {
+      if (previousLocale === null) {
+        localStorage.removeItem(LOCALE_STORAGE_KEY);
+      } else {
+        localStorage.setItem(LOCALE_STORAGE_KEY, previousLocale);
+      }
+
+      document.documentElement.lang = previousLang;
+      document.documentElement.dir = previousDirection;
+    }
+  });
+  test('it preserves Kanban cards and semantic colors when switching themes', async function (assert) {
+    const previousPreference = localStorage.getItem(THEME_STORAGE_KEY);
+
+    const previousTheme = document.documentElement.dataset.theme;
+
+    try {
+      await visit('/kanban');
+
+      await select('[data-test-theme-select]', 'dark');
+
+      assert.strictEqual(document.documentElement.dataset.theme, 'dark');
+
+      assert
+        .dom('[data-test-kanban-card="t-3"]')
+        .hasClass('bg-surface')
+        .hasClass('border-border');
+
+      assert
+        .dom(
+          '[data-test-kanban-column="completed"] [data-test-kanban-column-title]',
+        )
+        .hasClass('bg-success-soft')
+        .hasClass('text-success');
+
+      assert.dom('[data-test-kanban-card]').exists({ count: 4 });
+
+      assert.dom('[data-test-kanban-move-controls]').exists();
+
+      await select('[data-test-theme-select]', 'light');
+
+      assert.strictEqual(document.documentElement.dataset.theme, 'light');
+
+      assert.dom('[data-test-kanban-card]').exists({ count: 4 });
+    } finally {
+      if (previousPreference === null) {
+        localStorage.removeItem(THEME_STORAGE_KEY);
+      } else {
+        localStorage.setItem(THEME_STORAGE_KEY, previousPreference);
+      }
+
+      if (previousTheme === undefined) {
+        delete document.documentElement.dataset.theme;
+      } else {
+        document.documentElement.dataset.theme = previousTheme;
+      }
+    }
   });
 });

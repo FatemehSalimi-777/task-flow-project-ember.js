@@ -276,5 +276,7 @@
   "kanban.move-status-placeholder": "انتخاب وضعیت",
   "kanban.move-to-status": "انتقال به وضعیت مقصد",
   "kanban.move-earlier": "انتقال به بالاتر",
-  "kanban.move-later": "انتقال به پایین‌تر"
+  "kanban.move-later": "انتقال به پایین‌تر",
+  "kanban.board-region": "برد کانبان گردش کار",
+  "kanban.scroll-hint": "در صورت نیاز، برای مشاهده سایر ستون‌های گردش کار به‌صورت افقی پیمایش کنید."
 }

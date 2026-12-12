@@ -14,7 +14,7 @@ interface KanbanSignature {
 }
 
 const KanbanPage: TOC<KanbanSignature> = <template>
-  <section class="mx-auto max-w-7xl">
+  <section class="mx-auto w-full min-w-0 max-w-none">
     <div class="flex flex-wrap items-start justify-between gap-4">
       <div>
         <h1 class="text-page-title font-bold text-content" data-test-page-title>

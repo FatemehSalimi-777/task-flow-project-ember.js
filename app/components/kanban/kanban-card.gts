@@ -6,6 +6,7 @@ import { on } from '@ember/modifier';
 import Icon from 'taskflow/components/ui/icon';
 
 import type { TaskListItem } from 'taskflow/types/tasks';
+import type { Priority } from 'taskflow/types/entities';
 
 interface KanbanCardSignature {
   Args: {
@@ -17,9 +18,20 @@ interface KanbanCardSignature {
   };
 }
 
+const PRIORITY_CLASSES: Record<Priority, string> = {
+  low: 'bg-surface-hover text-muted',
+  medium: 'bg-info-soft text-info',
+  high: 'bg-warning-soft text-warning',
+  urgent: 'bg-danger-soft text-danger',
+};
+
+function getPriorityClasses(priority: Priority): string {
+  return PRIORITY_CLASSES[priority];
+}
+
 const KanbanCard: TOC<KanbanCardSignature> = <template>
   <article
-    class="min-w-0 rounded-card border border-border bg-surface p-4 shadow-card
+    class="min-w-0 rounded-card border border-border bg-surface p-4 shadow-card transition-theme hover:border-muted
       {{if @canDrag 'cursor-grab active:cursor-grabbing'}}
       {{if @isDragging 'opacity-50'}}"
     draggable={{if @canDrag "true" "false"}}
@@ -50,7 +62,8 @@ const KanbanCard: TOC<KanbanCardSignature> = <template>
 
     <div class="mt-3">
       <span
-        class="rounded-full bg-surface-hover px-2.5 py-1 text-xs font-medium text-content"
+        class="inline-flex max-w-full items-center rounded-full px-2.5 py-1 text-xs font-semibold [overflow-wrap:anywhere]
+          {{getPriorityClasses @item.task.priority}}"
         data-test-kanban-card-priority
       >
         {{t @item.priorityKey}}

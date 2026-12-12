@@ -856,7 +856,7 @@ export default class KanbanBoard extends Component<KanbanBoardSignature> {
   }
 
   <template>
-    <div class="mt-6">
+    <div class="mt-6 min-w-0">
       <section
         class="rounded-card border border-border bg-surface p-4"
         data-test-kanban-filters
@@ -958,7 +958,7 @@ export default class KanbanBoard extends Component<KanbanBoardSignature> {
             />
           </div>
 
-          <div class="mt-4 flex flex-wrap gap-2">
+          <div class="mt-4 flex flex-col gap-2 sm:flex-row sm:flex-wrap">
             <button
               type="button"
               class="inline-flex min-h-11 items-center justify-center gap-2 rounded-button bg-brand px-4 py-2 text-sm font-medium text-on-brand hover:bg-brand-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
@@ -1050,27 +1050,39 @@ export default class KanbanBoard extends Component<KanbanBoardSignature> {
         </p>
       {{/if}}
 
+      <p class="mb-2 hidden text-xs text-muted sm:block">
+        {{t "kanban.scroll-hint"}}
+      </p>
+
       <div
-        class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4"
-        aria-busy={{this.isMoving}}
-        data-test-kanban-board
+        class="scrollbar-thin min-w-0 max-w-full overflow-x-auto rounded-card pb-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+        role="region"
+        aria-label={{t "kanban.board-region"}}
+        tabindex="0"
+        data-test-kanban-scroll-region
       >
-        {{#each this.columns key="status" as |column|}}
-          <KanbanColumnComponent
-            @column={{column}}
-            @isDropTarget={{this.isDropTarget column.status}}
-            @canDragItem={{this.canDragItem}}
-            @isDraggingItem={{this.isDraggingItem}}
-            @isCardDropTarget={{this.isCardDropTarget}}
-            @onDragStart={{this.startDrag}}
-            @onDragEnd={{this.endDrag}}
-            @onDragOver={{this.dragOverColumn}}
-            @onDragLeave={{this.dragLeaveColumn}}
-            @onDrop={{this.dropOnColumn}}
-            @onDragOverCard={{this.dragOverCard}}
-            @onDropOnCard={{this.dropOnCard}}
-          />
-        {{/each}}
+        <div
+          class="grid min-w-0 grid-cols-1 gap-4 p-1 sm:min-w-[72rem] sm:grid-cols-4"
+          aria-busy={{this.isMoving}}
+          data-test-kanban-board
+        >
+          {{#each this.columns key="status" as |column|}}
+            <KanbanColumnComponent
+              @column={{column}}
+              @isDropTarget={{this.isDropTarget column.status}}
+              @canDragItem={{this.canDragItem}}
+              @isDraggingItem={{this.isDraggingItem}}
+              @isCardDropTarget={{this.isCardDropTarget}}
+              @onDragStart={{this.startDrag}}
+              @onDragEnd={{this.endDrag}}
+              @onDragOver={{this.dragOverColumn}}
+              @onDragLeave={{this.dragLeaveColumn}}
+              @onDrop={{this.dropOnColumn}}
+              @onDragOverCard={{this.dragOverCard}}
+              @onDropOnCard={{this.dropOnCard}}
+            />
+          {{/each}}
+        </div>
       </div>
     </div>
   </template>

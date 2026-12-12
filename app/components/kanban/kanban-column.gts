@@ -9,6 +9,13 @@ import type { TaskStatus } from 'taskflow/types/entities';
 import type { KanbanColumn } from 'taskflow/types/kanban';
 import type { TaskListItem } from 'taskflow/types/tasks';
 
+const STATUS_CLASSES: Record<TaskStatus, string> = {
+  todo: 'bg-surface-hover text-muted',
+  'in-progress': 'bg-info-soft text-info',
+  review: 'bg-warning-soft text-warning',
+  completed: 'bg-success-soft text-success',
+};
+
 interface KanbanColumnSignature {
   Args: {
     column: KanbanColumn;
@@ -47,9 +54,13 @@ interface KanbanColumnSignature {
   };
 }
 
+function getStatusClasses(status: TaskStatus): string {
+  return STATUS_CLASSES[status];
+}
+
 const KanbanColumnComponent: TOC<KanbanColumnSignature> = <template>
   <section
-    class="flex min-h-80 min-w-0 flex-col rounded-card border transition-colors
+    class="flex min-h-48 min-w-0 flex-col rounded-card border transition-theme sm:min-h-80
       {{if
         @isDropTarget
         'border-brand bg-surface-hover'
@@ -62,17 +73,18 @@ const KanbanColumnComponent: TOC<KanbanColumnSignature> = <template>
     {{on "drop" (fn @onDrop @column.status)}}
   >
     <header
-      class="flex items-center justify-between gap-2 border-b border-border p-4"
+      class="flex items-center justify-between gap-2 rounded-t-card border-b border-border bg-surface p-3"
     >
       <h2
-        class="text-sm font-semibold text-content"
+        class="min-w-0 rounded-full px-3 py-1.5 text-sm font-semibold [overflow-wrap:anywhere]
+          {{getStatusClasses @column.status}}"
         data-test-kanban-column-title
       >
         {{t @column.statusKey}}
       </h2>
 
       <span
-        class="rounded-full bg-surface-hover px-2.5 py-1 text-xs font-medium text-muted"
+        class="shrink-0 rounded-full bg-surface-hover px-2.5 py-1 text-xs font-semibold text-content tabular-nums"
         data-test-kanban-column-count
       >
         {{@column.tasks.length}}
