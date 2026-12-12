@@ -16,6 +16,7 @@ interface TaskCardSignature {
     canDelete: boolean;
     deleteDisabled: boolean;
     onDelete: (item: TaskListItem) => void;
+    onAssign: (item: TaskListItem) => void;
   };
 }
 
@@ -145,6 +146,16 @@ const TaskCard: TOC<TaskCardSignature> = <template>
       <div
         class="mt-4 flex flex-wrap justify-end gap-2 border-t border-border pt-4"
       >
+        <Button
+          @variant="outline"
+          @size="sm"
+          @disabled={{@editDisabled}}
+          @onClick={{fn @onAssign @item}}
+          data-test-assign-task={{@item.task.id}}
+        >
+          <Icon @name="user" @size="sm" />
+          {{t "tasks.assign.action"}}
+        </Button>
         <Button
           @variant="outline"
           @size="sm"

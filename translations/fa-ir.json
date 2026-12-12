@@ -218,5 +218,12 @@
   "tasks.delete.success": "وظیفه با موفقیت حذف شد.",
   "tasks.delete.request-error": "حذف وظیفه ناموفق بود.",
   "tasks.delete.conflict": "اطلاعات وظیفه تغییر کرده است. عملیات حذف را لغو کرده و پیش از تلاش مجدد صفحه را بارگذاری کنید.",
-  "tasks.delete.unavailable-project": "وظایف پروژه‌های حذف‌شده یا بایگانی‌شده قابل حذف نیستند."
+  "tasks.delete.unavailable-project": "وظایف پروژه‌های حذف‌شده یا بایگانی‌شده قابل حذف نیستند.",
+  "tasks.my-tasks": "وظایف من",
+  "tasks.assign.title": "تخصیص وظیفه",
+  "tasks.assign.action": "تخصیص",
+  "tasks.assign.hint": "یکی از اعضای فعال پروژه را انتخاب کنید یا وظیفه را بدون مسئول بگذارید.",
+  "tasks.assign.save": "ذخیره تخصیص",
+  "tasks.assign.success": "مسئول وظیفه با موفقیت به‌روزرسانی شد.",
+  "tasks.assign.save-error": "به‌روزرسانی مسئول وظیفه ناموفق بود."
 }

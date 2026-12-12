@@ -1164,4 +1164,237 @@ module('Acceptance | tasks', function (hooks) {
 
     assert.false(tasks.some((task) => task.id === 't-new-1'));
   });
+  test('it assigns a task without changing other task fields', async function (assert) {
+    this.owner.register('service:api', TaskEditingApi);
+
+    await visit('/tasks');
+
+    await select('[data-test-task-project-filter]', 'p-1');
+
+    const api = this.owner.lookup('service:api');
+
+    const original = (await api.findAll('tasks')).find(
+      (task) => task.id === 't-1',
+    );
+
+    await click('[data-test-assign-task="t-1"]');
+
+    assert.dom('[data-test-task-quick-assignee]').hasValue('u-1');
+
+    assert.dom('[data-test-task-assign-submit]').isDisabled();
+
+    await select('[data-test-task-quick-assignee]', 'u-2');
+
+    await click('[data-test-task-assign-submit]');
+
+    assert
+      .dom('[data-test-task-card="t-1"] [data-test-task-assignee]')
+      .hasText('Ali Mohammadi');
+
+    assert.dom('[data-test-task-assign-form]').doesNotExist();
+
+    assert.dom('[data-test-task-assign-success]').exists();
+
+    assert.dom('[data-test-task-project-filter]').hasValue('p-1');
+
+    const updated = (await api.findAll('tasks')).find(
+      (task) => task.id === 't-1',
+    );
+
+    assert.strictEqual(updated?.assigneeId, 'u-2');
+
+    assert.strictEqual(updated?.title, original?.title);
+    assert.strictEqual(updated?.status, original?.status);
+    assert.strictEqual(updated?.priority, original?.priority);
+    assert.strictEqual(updated?.position, original?.position);
+    assert.strictEqual(updated?.reporterId, original?.reporterId);
+    assert.strictEqual(updated?.projectId, original?.projectId);
+
+    assert.deepEqual(updated?.tags, original?.tags);
+  });
+  test('it unassigns a task and updates the my tasks filter', async function (assert) {
+    this.owner.register('service:api', TaskEditingApi);
+
+    await visit('/tasks');
+
+    await select('[data-test-task-assignee-filter]', 'me');
+
+    assert.dom('[data-test-task-card]').exists({
+      count: 1,
+    });
+
+    assert.dom('[data-test-task-card="t-1"]').exists();
+
+    await click('[data-test-assign-task="t-1"]');
+
+    await select('[data-test-task-quick-assignee]', '');
+
+    await click('[data-test-task-assign-submit]');
+
+    assert.dom('[data-test-task-assignee-filter]').hasValue('me');
+
+    assert.dom('[data-test-task-card="t-1"]').doesNotExist();
+
+    assert.dom('[data-test-tasks-empty]').exists();
+
+    await select('[data-test-task-assignee-filter]', 'unassigned');
+
+    assert
+      .dom('[data-test-task-card="t-1"] [data-test-task-assignee]')
+      .hasText('Unassigned');
+
+    const api = this.owner.lookup('service:api');
+
+    const updated = (await api.findAll('tasks')).find(
+      (task) => task.id === 't-1',
+    );
+
+    assert.strictEqual(updated?.assigneeId, null);
+  });
+  test('it only offers eligible project members and cancels assignment changes', async function (assert) {
+    this.owner.register('service:api', TaskEditingApi);
+
+    await visit('/tasks');
+
+    await click('[data-test-assign-task="t-4"]');
+
+    assert
+      .dom('[data-test-task-quick-assignee] option[value="u-1"]')
+      .doesNotExist();
+
+    assert.dom('[data-test-task-quick-assignee] option[value="u-2"]').exists();
+
+    assert.dom('[data-test-task-quick-assignee] option[value="u-3"]').exists();
+
+    assert.dom('[data-test-edit-task="t-4"]').isDisabled();
+
+    assert.dom('[data-test-delete-task="t-4"]').isDisabled();
+
+    await select('[data-test-task-quick-assignee]', 'u-2');
+
+    await click('[data-test-task-assign-cancel]');
+
+    assert.dom('[data-test-task-assign-form]').doesNotExist();
+
+    assert
+      .dom('[data-test-task-card="t-4"] [data-test-task-assignee]')
+      .hasText('Maryam Rezaei');
+
+    const api = this.owner.lookup('service:api');
+
+    const task = (await api.findAll('tasks')).find((item) => item.id === 't-4');
+
+    assert.strictEqual(task?.assigneeId, 'u-3');
+  });
+  test('it allows managers to assign tasks', async function (assert) {
+    localStorage.setItem(
+      SESSION_STORAGE_KEY,
+      JSON.stringify({
+        id: 'u-2',
+        name: 'Ali Mohammadi',
+        email: 'ali@example.com',
+        role: 'manager',
+      }),
+    );
+
+    this.owner.register('service:api', TaskEditingApi);
+
+    await visit('/tasks');
+
+    await click('[data-test-assign-task="t-1"]');
+
+    await select('[data-test-task-quick-assignee]', 'u-2');
+
+    await click('[data-test-task-assign-submit]');
+
+    await select('[data-test-task-assignee-filter]', 'me');
+
+    assert.dom('[data-test-task-card]').exists({
+      count: 2,
+    });
+
+    assert.dom('[data-test-task-card="t-1"]').exists();
+    assert.dom('[data-test-task-card="t-2"]').exists();
+
+    assert.dom('[data-test-delete-task]').doesNotExist();
+  });
+  test('it allows members to filter their own tasks without assignment permissions', async function (assert) {
+    localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(MEMBER_USER));
+
+    this.owner.register('service:api', TaskEditingApi);
+
+    await visit('/tasks');
+
+    assert.dom('[data-test-assign-task]').doesNotExist();
+
+    await select('[data-test-task-assignee-filter]', 'me');
+
+    assert.dom('[data-test-task-card]').exists({
+      count: 2,
+    });
+
+    assert.dom('[data-test-task-card="t-3"]').exists();
+    assert.dom('[data-test-task-card="t-4"]').exists();
+
+    await click('[data-test-reset-task-filters]');
+
+    assert.dom('[data-test-task-card]').exists({
+      count: 4,
+    });
+  });
+  test('it handles task assignment errors without losing the selected assignee', async function (assert) {
+    this.owner.register('service:api', FailingTaskEditingApi);
+
+    await visit('/tasks');
+
+    await click('[data-test-assign-task="t-1"]');
+
+    await select('[data-test-task-quick-assignee]', 'u-2');
+
+    await click('[data-test-task-assign-submit]');
+
+    assert
+      .dom('[data-test-task-assign-error]')
+      .hasText('Unable to update the task assignment.');
+
+    assert.dom('[data-test-task-quick-assignee]').hasValue('u-2');
+
+    assert.dom('[data-test-task-assign-form]').exists();
+
+    assert
+      .dom('[data-test-task-card="t-1"] [data-test-task-assignee]')
+      .hasText('Sara Ahmadi');
+  });
+  test('it prevents assignment changes when the task has been externally updated', async function (assert) {
+    this.owner.register('service:api', TaskEditingApi);
+
+    await visit('/tasks');
+
+    await click('[data-test-assign-task="t-1"]');
+
+    const api = this.owner.lookup('service:api');
+
+    await api.updateRecord('tasks', 't-1', {
+      title: 'Externally updated task',
+      updatedAt: '2030-01-01T10:00:00Z',
+    });
+
+    await select('[data-test-task-quick-assignee]', 'u-2');
+
+    await click('[data-test-task-assign-submit]');
+
+    assert
+      .dom('[data-test-task-assign-error]')
+      .includesText('This task has changed.');
+
+    assert.dom('[data-test-task-assign-form]').exists();
+
+    const current = (await api.findAll('tasks')).find(
+      (task) => task.id === 't-1',
+    );
+
+    assert.strictEqual(current?.title, 'Externally updated task');
+
+    assert.strictEqual(current?.assigneeId, 'u-1');
+  });
 });

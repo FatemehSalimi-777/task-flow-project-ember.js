@@ -18,6 +18,7 @@ import TaskCreate from 'taskflow/components/tasks/task-create';
 
 import TaskEdit from 'taskflow/components/tasks/task-edit';
 import TaskDelete from 'taskflow/components/tasks/task-delete';
+import TaskAssign from 'taskflow/components/tasks/task-assign';
 
 import type SessionService from 'taskflow/services/session';
 
@@ -65,6 +66,10 @@ export default class TaskList extends Component<TaskListSignature> {
     ids: Set<string>;
   } | null = null;
 
+  @tracked assigningItem: TaskListItem | null = null;
+
+  @tracked assignSuccess = false;
+
   get projectOptions(): SelectOption[] {
     return [
       {
@@ -111,9 +116,14 @@ export default class TaskList extends Component<TaskListSignature> {
         label: this.intl.t('tasks.all-assignees'),
       },
       {
+        value: 'me',
+        label: this.intl.t('tasks.my-tasks'),
+      },
+      {
         value: 'unassigned',
         label: this.intl.t('tasks.unassigned'),
       },
+
       ...this.args.model.users.map((user) => ({
         value: `user:${user.id}`,
         label: user.name,
@@ -140,9 +150,11 @@ export default class TaskList extends Component<TaskListSignature> {
 
       const matchesAssignee =
         !this.assignee ||
-        (this.assignee === 'unassigned'
-          ? task.assigneeId === null
-          : this.assignee === `user:${task.assigneeId}`);
+        (this.assignee === 'me'
+          ? task.assigneeId === this.session.user?.id
+          : this.assignee === 'unassigned'
+            ? task.assigneeId === null
+            : this.assignee === `user:${task.assigneeId}`);
 
       return (
         matchesSearch &&
@@ -199,7 +211,11 @@ export default class TaskList extends Component<TaskListSignature> {
   }
 
   get hasOpenTaskAction(): boolean {
-    return this.isEditing || this.isDeleting;
+    return this.isEditing || this.isDeleting || this.isAssigning;
+  }
+
+  get isAssigning(): boolean {
+    return this.assigningItem !== null;
   }
 
   @action
@@ -263,6 +279,7 @@ export default class TaskList extends Component<TaskListSignature> {
     this.deleteSuccess = false;
     this.editSuccess = false;
     this.deletingItem = item;
+    this.assignSuccess = false;
   }
 
   @action
@@ -316,19 +333,20 @@ export default class TaskList extends Component<TaskListSignature> {
     this.editSuccess = false;
     this.deleteSuccess = false;
     this.editingItem = item;
+    this.assignSuccess = false;
   }
 
   @action
   cancelEdit(): void {
     this.editingItem = null;
   }
-
-  @action
-  handleTaskUpdated(item: TaskListItem): void {
+  private applyTaskUpdate(item: TaskListItem): void {
     const previousItems =
-      this.editState?.model === this.args.model ? this.editState.items : [];
+      this.editState?.model === this.args.model
+        ? this.editState.items
+        : undefined;
 
-    const items = new Map(previousItems);
+    const items = new Map<string, TaskListItem>(previousItems);
 
     items.set(item.task.id, item);
 
@@ -336,9 +354,40 @@ export default class TaskList extends Component<TaskListSignature> {
       model: this.args.model,
       items,
     };
+  }
+
+  @action
+  handleTaskUpdated(item: TaskListItem): void {
+    this.applyTaskUpdate(item);
 
     this.editingItem = null;
     this.editSuccess = true;
+  }
+
+  @action
+  startAssign(item: TaskListItem): void {
+    if (!this.canEditTask(item) || this.hasOpenTaskAction) {
+      return;
+    }
+
+    this.assignSuccess = false;
+    this.editSuccess = false;
+    this.deleteSuccess = false;
+
+    this.assigningItem = item;
+  }
+
+  @action
+  cancelAssign(): void {
+    this.assigningItem = null;
+  }
+
+  @action
+  handleTaskAssigned(item: TaskListItem): void {
+    this.applyTaskUpdate(item);
+
+    this.assigningItem = null;
+    this.assignSuccess = true;
   }
 
   <template>
@@ -377,6 +426,24 @@ export default class TaskList extends Component<TaskListSignature> {
           @item={{this.deletingItem}}
           @onDeleted={{this.handleTaskDeleted}}
           @onCancel={{this.cancelDelete}}
+        />
+      {{/if}}
+      {{#if this.assignSuccess}}
+        <p
+          class="mb-5 text-sm font-medium text-content"
+          role="status"
+          data-test-task-assign-success
+        >
+          {{t "tasks.assign.success"}}
+        </p>
+      {{/if}}
+
+      {{#if this.assigningItem}}
+        <TaskAssign
+          @item={{this.assigningItem}}
+          @model={{@model}}
+          @onSaved={{this.handleTaskAssigned}}
+          @onCancel={{this.cancelAssign}}
         />
       {{/if}}
       <div class="rounded-card border border-border bg-surface p-4">
@@ -461,6 +528,7 @@ export default class TaskList extends Component<TaskListSignature> {
               @canDelete={{this.canDeleteTask item}}
               @deleteDisabled={{this.hasOpenTaskAction}}
               @onDelete={{this.startDelete}}
+              @onAssign={{this.startAssign}}
             />
           {{/each}}
         </div>

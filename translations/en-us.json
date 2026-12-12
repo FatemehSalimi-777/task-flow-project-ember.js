@@ -218,5 +218,12 @@
   "tasks.delete.success": "Task deleted successfully.",
   "tasks.delete.request-error": "Unable to delete the task.",
   "tasks.delete.conflict": "This task has changed. Cancel deletion and reload the page before trying again.",
-  "tasks.delete.unavailable-project": "Tasks in missing or archived projects cannot be deleted."
+  "tasks.delete.unavailable-project": "Tasks in missing or archived projects cannot be deleted.",
+  "tasks.my-tasks": "My tasks",
+  "tasks.assign.title": "Assign Task",
+  "tasks.assign.action": "Assign",
+  "tasks.assign.hint": "Select an active project member or leave the task unassigned.",
+  "tasks.assign.save": "Save assignment",
+  "tasks.assign.success": "Task assignment updated successfully.",
+  "tasks.assign.save-error": "Unable to update the task assignment."
 }
