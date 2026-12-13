@@ -3,6 +3,7 @@ import { module, test } from 'qunit';
 import { visit, fillIn, select, click, findAll } from '@ember/test-helpers';
 
 import { setupApplicationTest } from 'taskflow/tests/helpers';
+import { ApiError } from 'taskflow/services/api';
 
 import {
   ADMIN_USER,
@@ -76,20 +77,24 @@ class TeamFoundationApi extends Service {
   protected teams: Team[] = [TEAM];
   protected users: User[] = USERS;
 
+  protected get projects(): Project[] {
+    return [
+      PROJECT,
+      {
+        ...PROJECT,
+        id: 'p-2',
+        name: 'Website Redesign',
+      },
+    ];
+  }
+
   findAll<K extends ResourceName>(resource: K): Promise<EntityMap[K][]> {
     const records: Partial<{
       [P in ResourceName]: EntityMap[P][];
     }> = {
       teams: this.teams,
       users: this.users,
-      projects: [
-        PROJECT,
-        {
-          ...PROJECT,
-          id: 'p-2',
-          name: 'Website Redesign',
-        },
-      ],
+      projects: this.projects,
     };
 
     const result: EntityMap[K][] = records[resource] ?? [];
@@ -210,6 +215,51 @@ class MultipleTeamEditApi extends TeamEditApi {
       memberIds: ['u-2'],
     },
   ];
+}
+
+class TeamDeleteApi extends MultipleTeamsApi {
+  deleteCalls: {
+    resource: ResourceName;
+    id: string;
+  }[] = [];
+
+  deleteError: Error | null = null;
+
+  linkArchivedProject = false;
+
+  protected override get projects(): Project[] {
+    const projects = super.projects;
+
+    if (!this.linkArchivedProject) {
+      return projects;
+    }
+
+    return [
+      ...projects,
+      {
+        ...PROJECT,
+        id: 'p-late',
+        teamId: 'team-2',
+        status: 'archived',
+      },
+    ];
+  }
+
+  deleteRecord(resource: ResourceName, id: string): Promise<void> {
+    this.deleteCalls.push({ resource, id });
+
+    if (resource !== 'teams') {
+      return Promise.reject(new Error('Unsupported resource'));
+    }
+
+    if (this.deleteError) {
+      return Promise.reject(this.deleteError);
+    }
+
+    this.teams = this.teams.filter((team) => team.id !== id);
+
+    return Promise.resolve();
+  }
 }
 
 module('Acceptance | team', function (hooks) {
@@ -790,5 +840,217 @@ module('Acceptance | team', function (hooks) {
     assert
       .dom('[data-test-team-card="team-1"] [data-test-team-name]')
       .hasText('Development');
+  });
+  test('admin can delete a team and preserve active filters', async function (assert) {
+    this.owner.register('service:api', TeamDeleteApi);
+
+    await visit('/team');
+
+    const api = this.owner.lookup('service:api') as unknown as TeamDeleteApi;
+
+    await fillIn('[data-test-team-search]', 'Operations');
+    await select('[data-test-team-sort]', 'name-desc');
+
+    await click('[data-test-delete-team="team-2"]');
+
+    assert.dom('[data-test-team-delete-form]').exists();
+
+    assert.deepEqual(api.deleteCalls, []);
+
+    await click('[data-test-team-delete-confirm]');
+
+    assert.dom('[data-test-team-delete-form]').doesNotExist();
+
+    assert.dom('[data-test-team-delete-success]').exists();
+
+    assert.dom('[data-test-team-card="team-2"]').doesNotExist();
+
+    assert.dom('[data-test-team-search]').hasValue('Operations');
+
+    assert.dom('[data-test-team-sort]').hasValue('name-desc');
+
+    assert.dom('[data-test-team-no-results]').exists();
+
+    assert.deepEqual(api.deleteCalls, [{ resource: 'teams', id: 'team-2' }]);
+
+    await click('[data-test-reset-team-filters]');
+
+    assert.dom('[data-test-team-card="team-1"]').exists();
+
+    assert.dom('[data-test-team-card="team-2"]').doesNotExist();
+
+    assert.deepEqual(
+      (await api.findAll('projects')).map((project) => project.id),
+      ['p-1', 'p-2'],
+    );
+
+    assert.deepEqual(
+      (await api.findAll('users')).map((user) => user.id),
+      ['u-1', 'u-2', 'u-3'],
+    );
+  });
+  test('it prevents deleting a team with assigned projects', async function (assert) {
+    this.owner.register('service:api', TeamDeleteApi);
+
+    await visit('/team');
+
+    const api = this.owner.lookup('service:api') as unknown as TeamDeleteApi;
+
+    await click('[data-test-delete-team="team-1"]');
+
+    await click('[data-test-team-delete-confirm]');
+
+    assert.dom('[data-test-team-delete-error]').exists();
+
+    assert.dom('[data-test-team-delete-form]').exists();
+
+    assert.dom('[data-test-team-card="team-1"]').exists();
+
+    assert.dom('[data-test-team-delete-success]').doesNotExist();
+
+    assert.deepEqual(api.deleteCalls, []);
+  });
+  test('it blocks deletion when an archived project becomes associated with the team', async function (assert) {
+    this.owner.register('service:api', TeamDeleteApi);
+
+    await visit('/team');
+
+    const api = this.owner.lookup('service:api') as unknown as TeamDeleteApi;
+
+    await click('[data-test-delete-team="team-2"]');
+
+    api.linkArchivedProject = true;
+
+    await click('[data-test-team-delete-confirm]');
+
+    assert.dom('[data-test-team-delete-error]').exists();
+
+    assert.dom('[data-test-team-card="team-2"]').exists();
+
+    assert.dom('[data-test-team-delete-success]').doesNotExist();
+
+    assert.deepEqual(api.deleteCalls, []);
+  });
+  test('it cancels team deletion without modifying records', async function (assert) {
+    this.owner.register('service:api', TeamDeleteApi);
+
+    await visit('/team');
+
+    const api = this.owner.lookup('service:api') as unknown as TeamDeleteApi;
+
+    await click('[data-test-delete-team="team-2"]');
+
+    await click('[data-test-team-delete-cancel]');
+
+    assert.dom('[data-test-team-delete-form]').doesNotExist();
+
+    assert.dom('[data-test-team-card="team-2"]').exists();
+
+    assert.dom('[data-test-team-delete-success]').doesNotExist();
+
+    assert.dom('[data-test-edit-team="team-2"]').isNotDisabled();
+
+    assert.dom('[data-test-delete-team="team-2"]').isNotDisabled();
+
+    assert.deepEqual(api.deleteCalls, []);
+  });
+  test('it handles server conflicts when deleting teams', async function (assert) {
+    this.owner.register('service:api', TeamDeleteApi);
+
+    await visit('/team');
+
+    const api = this.owner.lookup('service:api') as unknown as TeamDeleteApi;
+
+    api.deleteError = new ApiError('Team has projects', 409);
+
+    await click('[data-test-delete-team="team-2"]');
+
+    await click('[data-test-team-delete-confirm]');
+
+    assert
+      .dom('[data-test-team-delete-error]')
+      .hasText(
+        'This team cannot be deleted because it has assigned projects. Refresh the list and reassign the projects first.',
+      );
+
+    assert.dom('[data-test-team-delete-form]').exists();
+
+    assert.dom('[data-test-team-card="team-2"]').exists();
+
+    assert.dom('[data-test-team-delete-success]').doesNotExist();
+
+    assert.deepEqual(api.deleteCalls, [{ resource: 'teams', id: 'team-2' }]);
+  });
+  test('it preserves the team when deletion fails and allows retrying', async function (assert) {
+    this.owner.register('service:api', TeamDeleteApi);
+
+    await visit('/team');
+
+    const api = this.owner.lookup('service:api') as unknown as TeamDeleteApi;
+
+    api.deleteError = new ApiError('Server error', 500);
+
+    await click('[data-test-delete-team="team-2"]');
+
+    await click('[data-test-team-delete-confirm]');
+
+    assert
+      .dom('[data-test-team-delete-error]')
+      .hasText('Unable to delete the team. Please try again.');
+
+    assert.dom('[data-test-team-card="team-2"]').exists();
+
+    assert.dom('[data-test-team-delete-confirm]').isNotDisabled();
+
+    assert.dom('[data-test-team-delete-success]').doesNotExist();
+
+    api.deleteError = null;
+
+    await click('[data-test-team-delete-confirm]');
+
+    assert.dom('[data-test-team-delete-error]').doesNotExist();
+
+    assert.dom('[data-test-team-delete-success]').exists();
+
+    assert.dom('[data-test-team-card="team-2"]').doesNotExist();
+
+    assert.deepEqual(api.deleteCalls, [
+      { resource: 'teams', id: 'team-2' },
+      { resource: 'teams', id: 'team-2' },
+    ]);
+  });
+  test('members cannot access team deletion', async function (assert) {
+    this.owner.register('service:api', TeamDeleteApi);
+
+    localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(MEMBER_USER));
+
+    await visit('/team');
+
+    assert.dom('[data-test-team-list]').exists();
+
+    assert.dom('[data-test-delete-team]').doesNotExist();
+
+    assert.dom('[data-test-team-delete-form]').doesNotExist();
+  });
+  test('managers cannot access team deletion', async function (assert) {
+    this.owner.register('service:api', TeamDeleteApi);
+
+    localStorage.setItem(
+      SESSION_STORAGE_KEY,
+      JSON.stringify({
+        id: 'u-2',
+        name: 'Ali Mohammadi',
+        email: 'ali@example.com',
+        role: 'manager',
+      }),
+    );
+
+    await visit('/team');
+
+    assert.dom('[data-test-team-list]').exists();
+
+    assert.dom('[data-test-delete-team]').doesNotExist();
+
+    assert.dom('[data-test-team-delete-form]').doesNotExist();
   });
 });

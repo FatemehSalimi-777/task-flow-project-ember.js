@@ -337,5 +337,6 @@
   "teams.delete.not-found": "This team no longer exists.",
   "teams.delete.conflict": "This team was changed by another administrator. Reload and try again.",
   "teams.delete.save-error": "Unable to delete the team. Please try again.",
-  "teams.delete.success": "Team deleted successfully."
+  "teams.delete.success": "Team deleted successfully.",
+  "teams.delete.server-conflict": "This team cannot be deleted because it has assigned projects. Refresh the list and reassign the projects first."
 }

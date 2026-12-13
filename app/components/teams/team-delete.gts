@@ -4,7 +4,7 @@ import { action } from '@ember/object';
 import { service } from '@ember/service';
 import { t } from 'ember-intl';
 
-import type ApiService from 'taskflow/services/api';
+import { ApiError, type default as ApiService } from 'taskflow/services/api';
 import type SessionService from 'taskflow/services/session';
 
 import Button from 'taskflow/components/ui/button';
@@ -82,6 +82,7 @@ export default class TeamDelete extends Component<TeamDeleteSignature> {
     this.blockedProjectCount = 0;
 
     let deleted = false;
+    let deleteRequested = false;
 
     try {
       const [teams, projects] = await Promise.all([
@@ -127,17 +128,31 @@ export default class TeamDelete extends Component<TeamDeleteSignature> {
         return;
       }
 
+      deleteRequested = true;
+
       await this.api.deleteRecord('teams', teamId);
 
       deleted = true;
-    } catch {
+    } catch (error: unknown) {
       if (!this.isDestroying && !this.isDestroyed) {
-        this.errorKey = 'teams.delete.save-error';
+        if (
+          deleteRequested &&
+          error instanceof ApiError &&
+          error.status === 409
+        ) {
+          this.errorKey = 'teams.delete.server-conflict';
+        } else {
+          this.errorKey = 'teams.delete.save-error';
+        }
       }
     } finally {
       if (!this.isDestroying && !this.isDestroyed) {
         this.isSaving = false;
       }
+    }
+
+    if (deleted && !this.isDestroying && !this.isDestroyed) {
+      this.args.onDeleted(teamId);
     }
 
     if (deleted && !this.isDestroying && !this.isDestroyed) {
