@@ -330,5 +330,12 @@
   "teams.edit.invalid-members": "One or more selected members are invalid.",
   "teams.edit.duplicate-name": "Another team already uses this name.",
   "teams.edit.conflict": "This team was changed by another administrator. Reload and try again.",
-  "teams.edit.not-found": "The team no longer exists."
+  "teams.edit.not-found": "The team no longer exists.",
+  "teams.delete.title": "Delete team",
+  "teams.delete.description": "Are you sure you want to delete this team? This action cannot be undone.",
+  "teams.delete.has-projects": "This team cannot be deleted because it is assigned to {count, plural, one {# project} other {# projects}}. Reassign those projects first.",
+  "teams.delete.not-found": "This team no longer exists.",
+  "teams.delete.conflict": "This team was changed by another administrator. Reload and try again.",
+  "teams.delete.save-error": "Unable to delete the team. Please try again.",
+  "teams.delete.success": "Team deleted successfully."
 }

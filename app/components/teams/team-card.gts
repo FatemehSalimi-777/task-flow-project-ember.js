@@ -13,6 +13,8 @@ interface TeamCardSignature {
     canEdit: boolean;
     editDisabled: boolean;
     onEdit: (item: TeamListItem) => void;
+    deleteDisabled: boolean;
+    onDelete: (item: TeamListItem) => void;
   };
 }
 function previewMembers(members: readonly User[]): User[] {
@@ -128,7 +130,9 @@ const TeamCard: TOC<TeamCardSignature> = <template>
       {{/if}}
     </div>
     {{#if @canEdit}}
-      <div class="mt-4 flex justify-end border-t border-border pt-4">
+      <div
+        class="mt-4 flex flex-wrap justify-end gap-2 border-t border-border pt-4"
+      >
         <Button
           @variant="outline"
           @size="sm"
@@ -138,6 +142,17 @@ const TeamCard: TOC<TeamCardSignature> = <template>
         >
           <Icon @name="pencil" @size="sm" />
           {{t "common.edit"}}
+        </Button>
+
+        <Button
+          @variant="danger"
+          @size="sm"
+          @disabled={{@deleteDisabled}}
+          @onClick={{fn @onDelete @item}}
+          data-test-delete-team={{@item.team.id}}
+        >
+          <Icon @name="trash-2" @size="sm" />
+          {{t "common.delete"}}
         </Button>
       </div>
     {{/if}}

@@ -17,6 +17,7 @@ import TeamCard from 'taskflow/components/teams/team-card';
 import TeamCreate from 'taskflow/components/teams/team-create';
 import type SessionService from 'taskflow/services/session';
 import TeamEdit from 'taskflow/components/teams/team-edit';
+import TeamDelete from 'taskflow/components/teams/team-delete';
 
 import type { TeamListItem, TeamsModel } from 'taskflow/types/teams';
 
@@ -46,6 +47,12 @@ export default class TeamList extends Component<TeamListSignature> {
     model: TeamsModel;
     items: Map<string, TeamListItem>;
   } | null = null;
+
+  @tracked deletingTeam: TeamListItem | null = null;
+
+  @tracked deletedTeamIds = new Set<string>();
+
+  @tracked deleteSuccess = false;
 
   get leaderOptions(): SelectOption[] {
     const leaders = new Map<string, string>();
@@ -183,7 +190,9 @@ export default class TeamList extends Component<TeamListSignature> {
     const editedItems =
       this.editState?.model === this.args.model ? this.editState.items : null;
 
-    return baseTeams.map((item) => editedItems?.get(item.team.id) ?? item);
+    return baseTeams
+      .map((item) => editedItems?.get(item.team.id) ?? item)
+      .filter((item) => !this.deletedTeamIds.has(item.team.id));
   }
   get canEditTeams(): boolean {
     return this.session.isAdmin;
@@ -191,6 +200,13 @@ export default class TeamList extends Component<TeamListSignature> {
 
   get isEditing(): boolean {
     return this.editingTeam !== null;
+  }
+
+  get isDeleting(): boolean {
+    return this.deletingTeam !== null;
+  }
+  get isTeamActionDisabled(): boolean {
+    return this.isEditing || this.isDeleting;
   }
 
   @action
@@ -234,11 +250,12 @@ export default class TeamList extends Component<TeamListSignature> {
 
   @action
   startEdit(item: TeamListItem): void {
-    if (!this.canEditTeams || this.isEditing) {
+    if (!this.canEditTeams || this.isEditing || this.isDeleting) {
       return;
     }
 
     this.editSuccess = false;
+    this.deleteSuccess = false;
     this.editingTeam = item;
   }
 
@@ -267,6 +284,34 @@ export default class TeamList extends Component<TeamListSignature> {
     this.editSuccess = true;
   }
 
+  @action
+  startDelete(item: TeamListItem): void {
+    if (!this.canEditTeams || this.isEditing || this.isDeleting) {
+      return;
+    }
+
+    this.editSuccess = false;
+    this.deleteSuccess = false;
+    this.deletingTeam = item;
+  }
+
+  @action
+  cancelDelete(): void {
+    this.deletingTeam = null;
+  }
+
+  @action
+  handleTeamDeleted(id: string): void {
+    const deletedIds = new Set(this.deletedTeamIds);
+
+    deletedIds.add(id);
+
+    this.deletedTeamIds = deletedIds;
+    this.deletingTeam = null;
+    this.editSuccess = false;
+    this.deleteSuccess = true;
+  }
+
   <template>
     <div class="mt-6 min-w-0" data-test-team-list>
       <section
@@ -284,6 +329,14 @@ export default class TeamList extends Component<TeamListSignature> {
           />
         {{/if}}
 
+        {{#if this.deletingTeam}}
+          <TeamDelete
+            @item={{this.deletingTeam}}
+            @onDeleted={{this.handleTeamDeleted}}
+            @onCancel={{this.cancelDelete}}
+          />
+        {{/if}}
+
         {{#if this.editSuccess}}
           <p
             class="mb-5 text-sm font-medium text-content"
@@ -291,6 +344,15 @@ export default class TeamList extends Component<TeamListSignature> {
             data-test-team-edit-success
           >
             {{t "teams.edit.success"}}
+          </p>
+        {{/if}}
+        {{#if this.deleteSuccess}}
+          <p
+            class="mb-5 text-sm font-medium text-content"
+            role="status"
+            data-test-team-delete-success
+          >
+            {{t "teams.delete.success"}}
           </p>
         {{/if}}
         <div class="grid items-end gap-4 sm:grid-cols-2 xl:grid-cols-3">
@@ -322,6 +384,7 @@ export default class TeamList extends Component<TeamListSignature> {
             data-test-team-sort
           />
         </div>
+
       </section>
 
       <div class="my-5 flex flex-wrap items-center justify-between gap-3">
@@ -340,6 +403,7 @@ export default class TeamList extends Component<TeamListSignature> {
             {{t "common.reset"}}
           </Button>
         {{/if}}
+
       </div>
 
       <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
@@ -347,8 +411,10 @@ export default class TeamList extends Component<TeamListSignature> {
           <TeamCard
             @item={{item}}
             @canEdit={{this.canEditTeams}}
-            @editDisabled={{this.isEditing}}
+            @editDisabled={{this.isTeamActionDisabled}}
+            @deleteDisabled={{this.isTeamActionDisabled}}
             @onEdit={{this.startEdit}}
+            @onDelete={{this.startDelete}}
           />
         {{else}}
           {{#if this.allTeams.length}}
@@ -381,6 +447,7 @@ export default class TeamList extends Component<TeamListSignature> {
             </div>
           {{/if}}
         {{/each}}
+
       </div>
     </div>
   </template>
