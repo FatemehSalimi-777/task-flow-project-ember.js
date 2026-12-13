@@ -279,5 +279,14 @@
   "kanban.move-earlier": "Move earlier",
   "kanban.move-later": "Move later",
   "kanban.board-region": "Kanban workflow board",
-  "kanban.scroll-hint": "Scroll horizontally to view additional workflow columns when needed."
+  "kanban.scroll-hint": "Scroll horizontally to view additional workflow columns when needed.",
+  "teams.description": "Manage workspace teams and their members.",
+  "teams.result-count": "{count, plural, one {# team} other {# teams}}",
+  "teams.leader": "Team leader",
+  "teams.unknown-leader": "Unknown leader",
+  "teams.member-count": "{count, plural, one {# member} other {# members}}",
+  "teams.project-count": "{count, plural, one {# project} other {# projects}}",
+  "teams.missing-member-count": "{count, plural, one {# member record is unavailable} other {# member records are unavailable}}",
+  "teams.empty": "No teams found.",
+  "teams.load-error": "Unable to load teams."
 }

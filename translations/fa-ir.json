@@ -279,5 +279,14 @@
   "kanban.move-later": "انتقال به پایین‌تر",
   "kanban.board-region": "برد کانبان گردش کار",
   "kanban.scroll-hint": "در صورت نیاز، برای مشاهده سایر ستون‌های گردش کار به‌صورت افقی پیمایش کنید.",
-  "kanban.load-error": "بارگذاری برد کانبان ناموفق بود."
+  "kanban.load-error": "بارگذاری برد کانبان ناموفق بود.",
+  "teams.description": "تیم‌ها و اعضای فضای کاری را مدیریت کنید.",
+  "teams.result-count": "{count} تیم",
+  "teams.leader": "سرپرست تیم",
+  "teams.unknown-leader": "سرپرست نامشخص",
+  "teams.member-count": "{count} عضو",
+  "teams.project-count": "{count} پروژه",
+  "teams.missing-member-count": "اطلاعات {count} عضو در دسترس نیست.",
+  "teams.empty": "تیمی یافت نشد.",
+  "teams.load-error": "بارگذاری تیم‌ها ناموفق بود."
 }
