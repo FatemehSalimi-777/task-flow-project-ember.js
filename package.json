@@ -30,7 +30,8 @@
     "test": "vite build --mode development && testem ci --port 0",
     "lint:types": "ember-tsc --noEmit",
     "api:reset": "node mock-api/reset.mjs",
-    "api": "json-server --watch mock-api/db.json --host 127.0.0.1 --port 3001"
+    "api": "node mock-api/server.mjs",
+    "test:api": "node --test mock-api/server.test.mjs"
   },
   "devDependencies": {
     "@babel/core": "^7.29.13",
