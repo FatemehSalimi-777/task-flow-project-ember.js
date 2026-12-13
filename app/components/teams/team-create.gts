@@ -134,6 +134,10 @@ export default class TeamCreate extends Component<TeamCreateSignature> {
 
   @action
   updateField(field: 'name' | 'description', value: string): void {
+    if (this.isSaving) {
+      return;
+    }
+
     this.draft = {
       ...this.draft,
       [field]: value,
@@ -144,16 +148,17 @@ export default class TeamCreate extends Component<TeamCreateSignature> {
 
   @action
   updateLeader(value: string): void {
-    const memberIds = new Set(this.draft.memberIds);
+    if (this.isSaving) {
+      return;
+    }
 
-    if (value) {
-      memberIds.add(value);
+    if (value && !this.activeUsers.some((user) => user.id === value)) {
+      return;
     }
 
     this.draft = {
       ...this.draft,
       leaderId: value,
-      memberIds: [...memberIds],
     };
 
     this.errorKey = '';
@@ -194,14 +199,15 @@ export default class TeamCreate extends Component<TeamCreateSignature> {
 
     const creator = this.session.user;
 
-    if (!creator || !this.canCreate || this.isSaving) {
+    if (!creator || !this.canCreate || !this.isOpen || this.isSaving) {
       return;
     }
-
     this.errorKey = '';
 
     const name = this.draft.name.trim();
     const description = this.draft.description.trim();
+    const leaderId = this.draft.leaderId;
+    const model = this.args.model;
 
     if (name.length < 2 || name.length > 80) {
       this.errorKey = 'teams.create.invalid-name';
@@ -213,14 +219,12 @@ export default class TeamCreate extends Component<TeamCreateSignature> {
       return;
     }
 
-    if (!this.draft.leaderId) {
+    if (!leaderId) {
       this.errorKey = 'teams.create.invalid-leader';
       return;
     }
 
-    const memberIds = [
-      ...new Set([...this.draft.memberIds, this.draft.leaderId]),
-    ];
+    const memberIds = [...new Set([leaderId, ...this.draft.memberIds])];
 
     this.isSaving = true;
 
@@ -235,7 +239,8 @@ export default class TeamCreate extends Component<TeamCreateSignature> {
         !this.canCreate ||
         this.session.user?.id !== creator.id ||
         this.isDestroying ||
-        this.isDestroyed
+        this.isDestroyed ||
+        this.args.model !== model
       ) {
         return;
       }
@@ -255,7 +260,7 @@ export default class TeamCreate extends Component<TeamCreateSignature> {
         users.filter((user) => user.active).map((user) => [user.id, user]),
       );
 
-      const leader = activeUsersById.get(this.draft.leaderId);
+      const leader = activeUsersById.get(leaderId);
 
       if (!leader) {
         this.errorKey = 'teams.create.invalid-leader';
@@ -281,7 +286,8 @@ export default class TeamCreate extends Component<TeamCreateSignature> {
         this.isDestroying ||
         this.isDestroyed ||
         !this.canCreate ||
-        this.session.user?.id !== creator.id
+        this.session.user?.id !== creator.id ||
+        this.args.model !== model
       ) {
         return;
       }

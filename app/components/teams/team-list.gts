@@ -270,7 +270,7 @@ export default class TeamList extends Component<TeamListSignature> {
         {{#each this.filteredTeams key="team.id" as |item|}}
           <TeamCard @item={{item}} />
         {{else}}
-          {{#if @model.teams.length}}
+          {{#if this.allTeams.length}}
             <div
               class="rounded-card border border-dashed border-border p-8 text-center sm:col-span-2 xl:col-span-3"
               data-test-team-no-results

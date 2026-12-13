@@ -73,13 +73,14 @@ const PROJECT: Project = {
 
 class TeamFoundationApi extends Service {
   protected teams: Team[] = [TEAM];
+  protected users: User[] = USERS;
 
   findAll<K extends ResourceName>(resource: K): Promise<EntityMap[K][]> {
     const records: Partial<{
       [P in ResourceName]: EntityMap[P][];
     }> = {
       teams: this.teams,
-      users: USERS,
+      users: this.users,
       projects: [
         PROJECT,
         {
@@ -142,6 +143,15 @@ class TeamCreateApi extends TeamFoundationApi {
 
     return Promise.resolve(team);
   }
+  deactivateUser(userId: string): void {
+    this.users = this.users.map((user) =>
+      user.id === userId ? { ...user, active: false } : user,
+    );
+  }
+}
+
+class EmptyTeamCreateApi extends TeamCreateApi {
+  protected override teams: Team[] = [];
 }
 
 class FailingTeamCreateApi extends TeamFoundationApi {
@@ -404,7 +414,7 @@ module('Acceptance | team', function (hooks) {
 
     await click('[data-test-new-team]');
 
-    await fillIn('[data-test-new-team-name]', 'Development');
+    await fillIn('[data-test-new-team-name]', '  DEVELOPMENT  ');
 
     await select('[data-test-new-team-leader]', 'u-1');
 
@@ -449,5 +459,193 @@ module('Acceptance | team', function (hooks) {
     assert.dom('[data-test-team-create-success]').doesNotExist();
 
     assert.dom('[data-test-team-create-form]').exists();
+    assert.dom('[data-test-new-team-name]').hasValue('Quality Assurance');
+
+    assert.dom('[data-test-new-team-leader]').hasValue('u-1');
+
+    assert.dom('[data-test-team-card]').exists({ count: 1 });
+
+    assert.dom('[data-test-create-team-submit]').isNotDisabled();
+  });
+  test('it validates required team fields', async function (assert) {
+    this.owner.register('service:api', TeamCreateApi);
+
+    await visit('/team');
+    await click('[data-test-new-team]');
+
+    await fillIn('[data-test-new-team-name]', '   ');
+    await click('[data-test-create-team-submit]');
+
+    assert
+      .dom('[data-test-team-create-error]')
+      .hasText('Enter a team name between 2 and 80 characters.');
+
+    await fillIn('[data-test-new-team-name]', 'Design Team');
+    await click('[data-test-create-team-submit]');
+
+    assert
+      .dom('[data-test-team-create-error]')
+      .hasText('Select an active team leader.');
+
+    assert.dom('[data-test-team-card]').exists({ count: 1 });
+
+    assert.dom('[data-test-team-create-form]').exists();
+  });
+  test('it replaces the automatic leader membership when the leader changes', async function (assert) {
+    this.owner.register('service:api', TeamCreateApi);
+
+    await visit('/team');
+    await click('[data-test-new-team]');
+
+    await fillIn('[data-test-new-team-name]', 'Design Team');
+
+    await select('[data-test-new-team-leader]', 'u-1');
+
+    assert.dom('[data-test-team-member-option="u-1"]').isChecked();
+
+    assert.dom('[data-test-team-member-option="u-1"]').isDisabled();
+
+    await click('[data-test-team-member-option="u-3"]');
+
+    await select('[data-test-new-team-leader]', 'u-2');
+
+    assert.dom('[data-test-team-member-option="u-1"]').isNotChecked();
+
+    assert.dom('[data-test-team-member-option="u-1"]').isNotDisabled();
+
+    assert.dom('[data-test-team-member-option="u-2"]').isChecked();
+
+    assert.dom('[data-test-team-member-option="u-3"]').isChecked();
+
+    await click('[data-test-create-team-submit]');
+
+    const api = this.owner.lookup('service:api');
+
+    if (!(api instanceof TeamCreateApi)) {
+      throw new Error('Unexpected API service');
+    }
+
+    assert.deepEqual(api.createdPayload?.memberIds, ['u-2', 'u-3']);
+
+    assert.dom('[data-test-team-create-success]').exists();
+  });
+  test('it cancels team creation and resets the draft', async function (assert) {
+    this.owner.register('service:api', TeamCreateApi);
+
+    await visit('/team');
+    await click('[data-test-new-team]');
+
+    await fillIn('[data-test-new-team-name]', 'Temporary Team');
+
+    await select('[data-test-new-team-leader]', 'u-2');
+
+    await click('[data-test-team-member-option="u-3"]');
+
+    await click('[data-test-cancel-team-create]');
+
+    assert.dom('[data-test-team-create-form]').doesNotExist();
+
+    assert.dom('[data-test-team-card]').exists({ count: 1 });
+
+    await click('[data-test-new-team]');
+
+    assert.dom('[data-test-new-team-name]').hasValue('');
+
+    assert.dom('[data-test-new-team-leader]').hasValue('');
+
+    assert.dom('[data-test-team-member-option="u-3"]').isNotChecked();
+
+    assert.dom('[data-test-team-create-error]').doesNotExist();
+
+    const api = this.owner.lookup('service:api');
+
+    if (!(api instanceof TeamCreateApi)) {
+      throw new Error('Unexpected API service');
+    }
+
+    assert.strictEqual(api.createdPayload, null);
+  });
+  test('managers cannot create teams', async function (assert) {
+    localStorage.setItem(
+      SESSION_STORAGE_KEY,
+      JSON.stringify({
+        id: 'u-2',
+        name: 'Ali Mohammadi',
+        email: 'ali@example.com',
+        role: 'manager',
+      }),
+    );
+
+    await visit('/team');
+
+    assert.dom('[data-test-team-list]').exists();
+
+    assert.dom('[data-test-new-team]').doesNotExist();
+
+    assert.dom('[data-test-team-create-form]').doesNotExist();
+  });
+  test('it creates the first team and handles empty search results', async function (assert) {
+    this.owner.register('service:api', EmptyTeamCreateApi);
+
+    await visit('/team');
+
+    assert.dom('[data-test-team-empty]').exists();
+
+    await click('[data-test-new-team]');
+
+    await fillIn('[data-test-new-team-name]', 'First Team');
+
+    await select('[data-test-new-team-leader]', 'u-1');
+
+    await click('[data-test-create-team-submit]');
+
+    assert.dom('[data-test-team-empty]').doesNotExist();
+
+    assert.dom('[data-test-team-card="team-created-1"]').exists();
+
+    await fillIn('[data-test-team-search]', 'Unknown Team');
+
+    assert.dom('[data-test-team-no-results]').exists();
+
+    assert.dom('[data-test-team-empty]').doesNotExist();
+
+    await click('[data-test-reset-team-filters]');
+
+    assert.dom('[data-test-team-card]').exists({ count: 1 });
+  });
+  test('it prevents creation when a selected member becomes inactive', async function (assert) {
+    this.owner.register('service:api', TeamCreateApi);
+
+    await visit('/team');
+
+    await click('[data-test-new-team]');
+
+    await fillIn('[data-test-new-team-name]', 'Design Team');
+
+    await select('[data-test-new-team-leader]', 'u-2');
+
+    await click('[data-test-team-member-option="u-3"]');
+
+    const api = this.owner.lookup('service:api');
+
+    if (!(api instanceof TeamCreateApi)) {
+      throw new Error('Unexpected API service');
+    }
+
+    api.deactivateUser('u-3');
+
+    await click('[data-test-create-team-submit]');
+
+    assert
+      .dom('[data-test-team-create-error]')
+      .hasText('One or more selected members are no longer active.');
+
+    assert.dom('[data-test-team-create-form]').exists();
+
+    assert.dom('[data-test-new-team-name]').hasValue('Design Team');
+
+    assert.strictEqual(api.createdPayload, null);
+
+    assert.dom('[data-test-team-card]').exists({ count: 1 });
   });
 });
