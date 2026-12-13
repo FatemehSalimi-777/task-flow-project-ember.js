@@ -320,5 +320,15 @@
   "teams.create.invalid-members": "یک یا چند عضو انتخاب‌شده دیگر فعال نیستند.",
   "teams.create.duplicate-name": "تیمی با این نام از قبل وجود دارد.",
   "teams.create.save-error": "ایجاد تیم ناموفق بود. دوباره تلاش کنید.",
-  "teams.create.success": "تیم با موفقیت ایجاد شد."
+  "teams.create.success": "تیم با موفقیت ایجاد شد.",
+  "teams.edit.title": "ویرایش تیم",
+  "teams.edit.success": "اطلاعات تیم با موفقیت به‌روزرسانی شد.",
+  "teams.edit.save-error": "به‌روزرسانی تیم ناموفق بود. دوباره تلاش کنید.",
+  "teams.edit.invalid-name": "نام تیم باید بین ۲ تا ۸۰ کاراکتر باشد.",
+  "teams.edit.invalid-description": "توضیحات نباید بیشتر از ۵۰۰ کاراکتر باشد.",
+  "teams.edit.invalid-leader": "یک سرپرست فعال برای تیم انتخاب کنید.",
+  "teams.edit.invalid-members": "یک یا چند عضو انتخاب‌شده معتبر نیستند.",
+  "teams.edit.duplicate-name": "تیم دیگری از این نام استفاده می‌کند.",
+  "teams.edit.conflict": "اطلاعات این تیم توسط مدیر دیگری تغییر کرده است. صفحه را مجدداً بارگذاری کنید.",
+  "teams.edit.not-found": "این تیم دیگر وجود ندارد."
 }

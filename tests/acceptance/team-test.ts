@@ -22,6 +22,7 @@ import type {
   User,
   Project,
   CreatePayload,
+  UpdatePayload,
 } from 'taskflow/types/entities';
 
 import { SESSION_STORAGE_KEY } from 'taskflow/types/session';
@@ -150,6 +151,43 @@ class TeamCreateApi extends TeamFoundationApi {
   }
 }
 
+class TeamEditApi extends TeamFoundationApi {
+  updatedPayload: UpdatePayload<'teams'> | null = null;
+
+  updateRecord(
+    resource: ResourceName,
+    id: string,
+    payload: UpdatePayload<'teams'>,
+  ): Promise<Team> {
+    if (resource !== 'teams') {
+      return Promise.reject(new Error('Unsupported resource'));
+    }
+
+    const current = this.teams.find((team) => team.id === id);
+
+    if (!current) {
+      return Promise.reject(new Error('Team not found'));
+    }
+
+    this.updatedPayload = payload;
+
+    const updated: Team = {
+      ...current,
+      ...payload,
+    };
+
+    this.teams = this.teams.map((team) => (team.id === id ? updated : team));
+
+    return Promise.resolve(updated);
+  }
+}
+
+class FailingTeamEditApi extends TeamFoundationApi {
+  updateRecord(): Promise<Team> {
+    return Promise.reject(new Error('API unavailable'));
+  }
+}
+
 class EmptyTeamCreateApi extends TeamCreateApi {
   protected override teams: Team[] = [];
 }
@@ -158,6 +196,20 @@ class FailingTeamCreateApi extends TeamFoundationApi {
   createRecord(): Promise<Team> {
     return Promise.reject(new Error('API unavailable'));
   }
+}
+
+class MultipleTeamEditApi extends TeamEditApi {
+  protected override teams: Team[] = [
+    TEAM,
+    {
+      ...TEAM,
+      id: 'team-2',
+      name: 'Operations',
+      description: 'Infrastructure and support',
+      leaderId: 'u-2',
+      memberIds: ['u-2'],
+    },
+  ];
 }
 
 module('Acceptance | team', function (hooks) {
@@ -247,7 +299,7 @@ module('Acceptance | team', function (hooks) {
     assert.dom('[data-test-team-error]').doesNotExist();
   });
   test('it searches teams by name, description and related entities', async function (assert) {
-    this.owner.register('service:api', MultipleTeamsApi);
+    this.owner.register('service:api', MultipleTeamEditApi);
 
     await visit('/team');
 
@@ -647,5 +699,96 @@ module('Acceptance | team', function (hooks) {
     assert.strictEqual(api.createdPayload, null);
 
     assert.dom('[data-test-team-card]').exists({ count: 1 });
+  });
+  test('admin can edit a team and see the changes immediately', async function (assert) {
+    this.owner.register('service:api', TeamEditApi);
+
+    await visit('/team');
+
+    await click('[data-test-edit-team="team-1"]');
+
+    await fillIn('[data-test-edit-team-name]', 'Product Engineering');
+
+    await select('[data-test-edit-team-leader]', 'u-2');
+
+    await click('[data-test-edit-team-member="u-3"]');
+
+    await click('[data-test-edit-team-submit]');
+
+    assert.dom('[data-test-team-edit-success]').exists();
+
+    assert.dom('[data-test-team-edit-form]').doesNotExist();
+
+    assert
+      .dom('[data-test-team-card="team-1"] [data-test-team-name]')
+      .hasText('Product Engineering');
+
+    assert
+      .dom('[data-test-team-card="team-1"] [data-test-team-leader]')
+      .hasText('Ali Mohammadi');
+
+    const api = this.owner.lookup('service:api');
+
+    if (!(api instanceof TeamEditApi)) {
+      throw new Error('Unexpected API service');
+    }
+
+    assert.deepEqual(api.updatedPayload, {
+      name: 'Product Engineering',
+      description: 'Software development team',
+      leaderId: 'u-2',
+      memberIds: ['u-1', 'u-2'],
+    });
+  });
+  test('it prevents editing a team with another teams name', async function (assert) {
+    this.owner.register('service:api', MultipleTeamsApi);
+
+    await visit('/team');
+
+    await click('[data-test-edit-team="team-1"]');
+
+    await fillIn('[data-test-edit-team-name]', 'Operations');
+
+    await click('[data-test-edit-team-submit]');
+
+    assert.dom('[data-test-team-edit-error]').exists();
+
+    assert.dom('[data-test-team-edit-form]').exists();
+
+    assert
+      .dom('[data-test-team-card="team-1"] [data-test-team-name]')
+      .hasText('Development');
+  });
+  test('members cannot access team editing', async function (assert) {
+    localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(MEMBER_USER));
+
+    await visit('/team');
+
+    assert.dom('[data-test-edit-team="team-1"]').doesNotExist();
+
+    assert.dom('[data-test-team-edit-form]').doesNotExist();
+
+    assert.dom('[data-test-team-card="team-1"]').exists();
+  });
+  test('it preserves the edit form when team update fails', async function (assert) {
+    this.owner.register('service:api', FailingTeamEditApi);
+
+    await visit('/team');
+
+    await click('[data-test-edit-team="team-1"]');
+
+    await fillIn('[data-test-edit-team-name]', 'Updated Development');
+
+    await click('[data-test-edit-team-submit]');
+
+    assert.dom('[data-test-team-edit-error]').exists();
+
+    assert.dom('[data-test-team-edit-form]').exists();
+
+    assert.dom('[data-test-edit-team-name]').hasValue('Updated Development');
+
+    assert
+      .dom('[data-test-team-card="team-1"] [data-test-team-name]')
+      .hasText('Development');
   });
 });

@@ -320,5 +320,15 @@
   "teams.create.invalid-members": "One or more selected members are no longer active.",
   "teams.create.duplicate-name": "A team with this name already exists.",
   "teams.create.save-error": "Unable to create the team. Please try again.",
-  "teams.create.success": "Team created successfully."
+  "teams.create.success": "Team created successfully.",
+  "teams.edit.title": "Edit team",
+  "teams.edit.success": "Team updated successfully.",
+  "teams.edit.save-error": "Unable to update the team. Please try again.",
+  "teams.edit.invalid-name": "Team name must contain between 2 and 80 characters.",
+  "teams.edit.invalid-description": "Description must be 500 characters or fewer.",
+  "teams.edit.invalid-leader": "Select an active team leader.",
+  "teams.edit.invalid-members": "One or more selected members are invalid.",
+  "teams.edit.duplicate-name": "Another team already uses this name.",
+  "teams.edit.conflict": "This team was changed by another administrator. Reload and try again.",
+  "teams.edit.not-found": "The team no longer exists."
 }

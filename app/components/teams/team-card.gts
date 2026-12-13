@@ -2,6 +2,7 @@ import type { TOC } from '@ember/component/template-only';
 import { t } from 'ember-intl';
 
 import Icon from 'taskflow/components/ui/icon';
+import Button from 'taskflow/components/ui/button';
 
 import type { User } from 'taskflow/types/entities';
 import type { TeamListItem } from 'taskflow/types/teams';
@@ -9,9 +10,11 @@ import type { TeamListItem } from 'taskflow/types/teams';
 interface TeamCardSignature {
   Args: {
     item: TeamListItem;
+    canEdit: boolean;
+    editDisabled: boolean;
+    onEdit: (item: TeamListItem) => void;
   };
 }
-
 function previewMembers(members: readonly User[]): User[] {
   return members.slice(0, 3);
 }
@@ -124,6 +127,20 @@ const TeamCard: TOC<TeamCardSignature> = <template>
         </p>
       {{/if}}
     </div>
+    {{#if @canEdit}}
+      <div class="mt-4 flex justify-end border-t border-border pt-4">
+        <Button
+          @variant="outline"
+          @size="sm"
+          @disabled={{@editDisabled}}
+          @onClick={{fn @onEdit @item}}
+          data-test-edit-team={{@item.team.id}}
+        >
+          <Icon @name="pencil" @size="sm" />
+          {{t "common.edit"}}
+        </Button>
+      </div>
+    {{/if}}
   </article>
 </template>;
 

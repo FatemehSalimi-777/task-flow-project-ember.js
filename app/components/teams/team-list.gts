@@ -15,6 +15,8 @@ import Select, { type SelectOption } from 'taskflow/components/ui/select';
 
 import TeamCard from 'taskflow/components/teams/team-card';
 import TeamCreate from 'taskflow/components/teams/team-create';
+import type SessionService from 'taskflow/services/session';
+import TeamEdit from 'taskflow/components/teams/team-edit';
 
 import type { TeamListItem, TeamsModel } from 'taskflow/types/teams';
 
@@ -27,6 +29,7 @@ interface TeamListSignature {
 export default class TeamList extends Component<TeamListSignature> {
   @service declare intl: IntlService;
   @service declare locale: LocaleService;
+  @service declare session: SessionService;
 
   @tracked search = '';
   @tracked leaderId = '';
@@ -34,6 +37,14 @@ export default class TeamList extends Component<TeamListSignature> {
   @tracked creationState: {
     model: TeamsModel;
     items: TeamListItem[];
+  } | null = null;
+  @tracked editingTeam: TeamListItem | null = null;
+
+  @tracked editSuccess = false;
+
+  @tracked editState: {
+    model: TeamsModel;
+    items: Map<string, TeamListItem>;
   } | null = null;
 
   get leaderOptions(): SelectOption[] {
@@ -167,7 +178,19 @@ export default class TeamList extends Component<TeamListSignature> {
         ? creationState.items.filter((item) => !existingIds.has(item.team.id))
         : [];
 
-    return [...this.args.model.teams, ...createdItems];
+    const baseTeams = [...this.args.model.teams, ...createdItems];
+
+    const editedItems =
+      this.editState?.model === this.args.model ? this.editState.items : null;
+
+    return baseTeams.map((item) => editedItems?.get(item.team.id) ?? item);
+  }
+  get canEditTeams(): boolean {
+    return this.session.isAdmin;
+  }
+
+  get isEditing(): boolean {
+    return this.editingTeam !== null;
   }
 
   @action
@@ -209,6 +232,41 @@ export default class TeamList extends Component<TeamListSignature> {
     this.sortBy = 'name-asc';
   }
 
+  @action
+  startEdit(item: TeamListItem): void {
+    if (!this.canEditTeams || this.isEditing) {
+      return;
+    }
+
+    this.editSuccess = false;
+    this.editingTeam = item;
+  }
+
+  @action
+  cancelEdit(): void {
+    this.editingTeam = null;
+  }
+
+  @action
+  handleTeamUpdated(item: TeamListItem): void {
+    const previousItems =
+      this.editState?.model === this.args.model
+        ? this.editState.items
+        : new Map<string, TeamListItem>();
+
+    const updatedItems = new Map(previousItems);
+
+    updatedItems.set(item.team.id, item);
+
+    this.editState = {
+      model: this.args.model,
+      items: updatedItems,
+    };
+
+    this.editingTeam = null;
+    this.editSuccess = true;
+  }
+
   <template>
     <div class="mt-6 min-w-0" data-test-team-list>
       <section
@@ -217,6 +275,24 @@ export default class TeamList extends Component<TeamListSignature> {
       >
 
         <TeamCreate @model={{@model}} @onCreated={{this.handleTeamCreated}} />
+        {{#if this.editingTeam}}
+          <TeamEdit
+            @item={{this.editingTeam}}
+            @model={{@model}}
+            @onSaved={{this.handleTeamUpdated}}
+            @onCancel={{this.cancelEdit}}
+          />
+        {{/if}}
+
+        {{#if this.editSuccess}}
+          <p
+            class="mb-5 text-sm font-medium text-content"
+            role="status"
+            data-test-team-edit-success
+          >
+            {{t "teams.edit.success"}}
+          </p>
+        {{/if}}
         <div class="grid items-end gap-4 sm:grid-cols-2 xl:grid-cols-3">
           <Input
             @id="team-search"
@@ -268,7 +344,12 @@ export default class TeamList extends Component<TeamListSignature> {
 
       <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         {{#each this.filteredTeams key="team.id" as |item|}}
-          <TeamCard @item={{item}} />
+          <TeamCard
+            @item={{item}}
+            @canEdit={{this.canEditTeams}}
+            @editDisabled={{this.isEditing}}
+            @onEdit={{this.startEdit}}
+          />
         {{else}}
           {{#if this.allTeams.length}}
             <div
