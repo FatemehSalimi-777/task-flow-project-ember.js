@@ -1,0 +1,267 @@
+import Component from '@glimmer/component';
+import { tracked } from '@glimmer/tracking';
+import { action } from '@ember/object';
+import { service } from '@ember/service';
+import { t } from 'ember-intl';
+
+import type IntlService from 'ember-intl/services/intl';
+import type LocaleService from 'taskflow/services/locale';
+
+import Input from 'taskflow/components/ui/input';
+import Button from 'taskflow/components/ui/button';
+import Icon from 'taskflow/components/ui/icon';
+
+import Select, { type SelectOption } from 'taskflow/components/ui/select';
+
+import TeamCard from 'taskflow/components/teams/team-card';
+
+import type { TeamListItem, TeamsModel } from 'taskflow/types/teams';
+
+interface TeamListSignature {
+  Args: {
+    model: TeamsModel;
+  };
+}
+
+export default class TeamList extends Component<TeamListSignature> {
+  @service declare intl: IntlService;
+  @service declare locale: LocaleService;
+
+  @tracked search = '';
+  @tracked leaderId = '';
+  @tracked sortBy = 'name-asc';
+
+  get leaderOptions(): SelectOption[] {
+    const leaders = new Map<string, string>();
+
+    for (const item of this.args.model.teams) {
+      if (item.leader) {
+        leaders.set(item.leader.id, item.leader.name);
+      }
+    }
+
+    const options = [...leaders.entries()]
+      .map(([value, label]) => ({
+        value,
+        label,
+      }))
+      .sort((first, second) =>
+        first.label.localeCompare(second.label, this.locale.currentLocale),
+      );
+
+    return [
+      {
+        value: '',
+        label: this.intl.t('teams.all-leaders'),
+      },
+      ...options,
+    ];
+  }
+
+  get sortOptions(): SelectOption[] {
+    return [
+      {
+        value: 'name-asc',
+        label: this.intl.t('teams.sort-name-asc'),
+      },
+      {
+        value: 'name-desc',
+        label: this.intl.t('teams.sort-name-desc'),
+      },
+      {
+        value: 'members-desc',
+        label: this.intl.t('teams.sort-members'),
+      },
+      {
+        value: 'projects-desc',
+        label: this.intl.t('teams.sort-projects'),
+      },
+    ];
+  }
+
+  get hasFilters(): boolean {
+    return Boolean(this.search || this.leaderId || this.sortBy !== 'name-asc');
+  }
+
+  private normalizeSearch(value: string): string {
+    return value
+      .normalize('NFKC')
+      .replace(/[يى]/g, 'ی')
+      .replace(/ك/g, 'ک')
+      .trim()
+      .toLocaleLowerCase(this.locale.currentLocale);
+  }
+
+  get filteredTeams(): TeamListItem[] {
+    const query = this.normalizeSearch(this.search);
+
+    const teams = this.args.model.teams.filter((item) => {
+      const searchableFields = [
+        item.team.name,
+        item.team.description,
+        item.leader?.name ?? '',
+        ...item.members.map((member) => member.name),
+        ...item.projects.map((project) => project.name),
+      ];
+
+      const matchesSearch =
+        !query ||
+        searchableFields.some((value) =>
+          this.normalizeSearch(value).includes(query),
+        );
+
+      const matchesLeader = !this.leaderId || item.leader?.id === this.leaderId;
+
+      return matchesSearch && matchesLeader;
+    });
+
+    const compareNames = (
+      first: TeamListItem,
+      second: TeamListItem,
+    ): number => {
+      return (
+        first.team.name.localeCompare(
+          second.team.name,
+          this.locale.currentLocale,
+        ) || first.team.id.localeCompare(second.team.id)
+      );
+    };
+
+    return teams.sort((first, second) => {
+      switch (this.sortBy) {
+        case 'name-desc':
+          return compareNames(second, first);
+
+        case 'members-desc':
+          return (
+            second.members.length - first.members.length ||
+            compareNames(first, second)
+          );
+
+        case 'projects-desc':
+          return (
+            second.projects.length - first.projects.length ||
+            compareNames(first, second)
+          );
+
+        default:
+          return compareNames(first, second);
+      }
+    });
+  }
+
+  @action
+  updateSearch(value: string): void {
+    this.search = value;
+  }
+
+  @action
+  updateLeader(value: string): void {
+    this.leaderId = value;
+  }
+
+  @action
+  updateSort(value: string): void {
+    this.sortBy = value;
+  }
+
+  @action
+  resetFilters(): void {
+    this.search = '';
+    this.leaderId = '';
+    this.sortBy = 'name-asc';
+  }
+
+  <template>
+    <div class="mt-6 min-w-0" data-test-team-list>
+      <section
+        class="rounded-card border border-border bg-surface p-4"
+        data-test-team-filters
+      >
+        <div class="grid items-end gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          <Input
+            @id="team-search"
+            @type="search"
+            @label={{t "common.search"}}
+            @placeholder={{t "teams.search-placeholder"}}
+            @value={{this.search}}
+            @onChange={{this.updateSearch}}
+            data-test-team-search
+          />
+
+          <Select
+            @id="team-leader-filter"
+            @label={{t "teams.leader-filter"}}
+            @value={{this.leaderId}}
+            @options={{this.leaderOptions}}
+            @onChange={{this.updateLeader}}
+            data-test-team-leader-filter
+          />
+
+          <Select
+            @id="team-sort"
+            @label={{t "teams.sort-label"}}
+            @value={{this.sortBy}}
+            @options={{this.sortOptions}}
+            @onChange={{this.updateSort}}
+            data-test-team-sort
+          />
+        </div>
+      </section>
+
+      <div class="my-5 flex flex-wrap items-center justify-between gap-3">
+        <p class="text-sm text-muted" role="status" data-test-team-result-count>
+          {{t "teams.result-count" count=this.filteredTeams.length}}
+        </p>
+
+        {{#if this.hasFilters}}
+          <Button
+            @variant="ghost"
+            @size="sm"
+            @onClick={{this.resetFilters}}
+            data-test-reset-team-filters
+          >
+            <Icon @name="x" @size="sm" />
+            {{t "common.reset"}}
+          </Button>
+        {{/if}}
+      </div>
+
+      <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        {{#each this.filteredTeams key="team.id" as |item|}}
+          <TeamCard @item={{item}} />
+        {{else}}
+          {{#if @model.teams.length}}
+            <div
+              class="rounded-card border border-dashed border-border p-8 text-center sm:col-span-2 xl:col-span-3"
+              data-test-team-no-results
+            >
+              <Icon @name="search" class="mx-auto text-muted" />
+
+              <p class="mt-3 text-sm text-muted">
+                {{t "teams.no-results"}}
+              </p>
+
+              <Button
+                class="mt-4"
+                @variant="outline"
+                @onClick={{this.resetFilters}}
+              >
+                {{t "common.reset"}}
+              </Button>
+            </div>
+          {{else}}
+            <div
+              class="rounded-card border border-dashed border-border p-8 text-center sm:col-span-2 xl:col-span-3"
+              data-test-team-empty
+            >
+              <p class="text-sm text-muted">
+                {{t "teams.empty"}}
+              </p>
+            </div>
+          {{/if}}
+        {{/each}}
+      </div>
+    </div>
+  </template>
+}

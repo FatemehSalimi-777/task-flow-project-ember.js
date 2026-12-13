@@ -1,6 +1,6 @@
 import Service from '@ember/service';
 import { module, test } from 'qunit';
-import { visit } from '@ember/test-helpers';
+import { visit, fillIn, select, click, findAll } from '@ember/test-helpers';
 
 import { setupApplicationTest } from 'taskflow/tests/helpers';
 
@@ -105,6 +105,20 @@ class IncompleteTeamApi extends TeamFoundationApi {
   ];
 }
 
+class MultipleTeamsApi extends TeamFoundationApi {
+  protected override teams: Team[] = [
+    TEAM,
+    {
+      ...TEAM,
+      id: 'team-2',
+      name: 'Operations',
+      description: 'Infrastructure and support',
+      leaderId: 'u-2',
+      memberIds: ['u-2'],
+    },
+  ];
+}
+
 module('Acceptance | team', function (hooks) {
   setupApplicationTest(hooks);
 
@@ -190,5 +204,126 @@ module('Acceptance | team', function (hooks) {
     assert.dom('[data-test-team-missing-members]').hasText(/\S/);
 
     assert.dom('[data-test-team-error]').doesNotExist();
+  });
+  test('it searches teams by name, description and related entities', async function (assert) {
+    this.owner.register('service:api', MultipleTeamsApi);
+
+    await visit('/team');
+
+    assert.dom('[data-test-team-card]').exists({ count: 2 });
+
+    await fillIn('[data-test-team-search]', '  DEVELOPMENT  ');
+
+    assert.dom('[data-test-team-card]').exists({ count: 1 });
+
+    assert.dom('[data-test-team-card="team-1"]').exists();
+
+    await fillIn('[data-test-team-search]', 'Infrastructure');
+
+    assert.dom('[data-test-team-card="team-2"]').exists();
+
+    assert.dom('[data-test-team-card="team-1"]').doesNotExist();
+
+    await fillIn('[data-test-team-search]', 'Sara Ahmadi');
+
+    assert.dom('[data-test-team-card="team-1"]').exists();
+
+    await fillIn('[data-test-team-search]', 'Maryam Rezaei');
+
+    assert.dom('[data-test-team-card]').exists({ count: 1 });
+
+    assert.dom('[data-test-team-card="team-1"]').exists();
+
+    await fillIn('[data-test-team-search]', 'Website Redesign');
+
+    assert.dom('[data-test-team-card]').exists({ count: 1 });
+
+    assert.dom('[data-test-team-card="team-1"]').exists();
+  });
+  test('it combines search and leader filters and resets them', async function (assert) {
+    this.owner.register('service:api', MultipleTeamsApi);
+
+    await visit('/team');
+
+    await select('[data-test-team-leader-filter]', 'u-2');
+
+    assert.dom('[data-test-team-card]').exists({ count: 1 });
+
+    assert.dom('[data-test-team-card="team-2"]').exists();
+
+    await fillIn('[data-test-team-search]', 'Development');
+
+    assert.dom('[data-test-team-no-results]').exists();
+
+    assert.dom('[data-test-team-card]').doesNotExist();
+
+    assert.dom('[data-test-team-empty]').doesNotExist();
+
+    await click('[data-test-reset-team-filters]');
+
+    assert.dom('[data-test-team-search]').hasValue('');
+
+    assert.dom('[data-test-team-leader-filter]').hasValue('');
+
+    assert.dom('[data-test-team-sort]').hasValue('name-asc');
+
+    assert.dom('[data-test-team-card]').exists({ count: 2 });
+
+    assert.dom('[data-test-team-no-results]').doesNotExist();
+  });
+  test('it sorts teams by name, member count and project count', async function (assert) {
+    this.owner.register('service:api', MultipleTeamsApi);
+
+    await visit('/team');
+
+    const getTeamIds = () =>
+      findAll('[data-test-team-card]').map((element) =>
+        element.getAttribute('data-test-team-card'),
+      );
+
+    assert.deepEqual(getTeamIds(), ['team-1', 'team-2']);
+
+    await select('[data-test-team-sort]', 'name-desc');
+
+    assert.deepEqual(getTeamIds(), ['team-2', 'team-1']);
+
+    await select('[data-test-team-sort]', 'members-desc');
+
+    assert.deepEqual(getTeamIds(), ['team-1', 'team-2']);
+
+    await select('[data-test-team-sort]', 'projects-desc');
+
+    assert.deepEqual(getTeamIds(), ['team-1', 'team-2']);
+
+    await click('[data-test-reset-team-filters]');
+
+    assert.dom('[data-test-team-sort]').hasValue('name-asc');
+  });
+  test('it displays resolved team members in team cards', async function (assert) {
+    this.owner.register('service:api', MultipleTeamsApi);
+
+    await visit('/team');
+
+    assert
+      .dom('[data-test-team-card="team-1"] [data-test-team-member]')
+      .exists({ count: 3 });
+
+    assert
+      .dom('[data-test-team-card="team-1"] [data-test-team-member="u-1"]')
+      .hasText('Sara Ahmadi');
+
+    assert
+      .dom('[data-test-team-card="team-1"] [data-test-team-member="u-3"]')
+      .hasText('Maryam Rezaei');
+
+    assert
+      .dom('[data-test-team-card="team-2"] [data-test-team-member]')
+      .exists({ count: 1 });
+
+    assert
+      .dom('[data-test-team-card="team-2"] [data-test-team-member="u-2"]')
+      .hasText('Ali Mohammadi');
+
+    assert.dom('[data-test-team-more-members]').doesNotExist();
   });
 });

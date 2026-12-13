@@ -288,5 +288,18 @@
   "teams.project-count": "{count} پروژه",
   "teams.missing-member-count": "اطلاعات {count} عضو در دسترس نیست.",
   "teams.empty": "تیمی یافت نشد.",
-  "teams.load-error": "بارگذاری تیم‌ها ناموفق بود."
+  "teams.load-error": "بارگذاری تیم‌ها ناموفق بود.",
+  "teams.no-description": "توضیحاتی ثبت نشده است.",
+  "teams.members": "اعضای تیم",
+  "teams.no-members": "بدون عضو",
+  "teams.more-members": "{count} عضو دیگر",
+  "teams.search-placeholder": "جست‌وجوی تیم‌ها، اعضا یا پروژه‌ها...",
+  "teams.leader-filter": "فیلتر بر اساس سرپرست",
+  "teams.all-leaders": "همه سرپرست‌ها",
+  "teams.sort-label": "مرتب‌سازی بر اساس",
+  "teams.sort-name-asc": "نام (صعودی)",
+  "teams.sort-name-desc": "نام (نزولی)",
+  "teams.sort-members": "بیشترین تعداد اعضا",
+  "teams.sort-projects": "بیشترین تعداد پروژه‌ها",
+  "teams.no-results": "هیچ تیمی مطابق با جست‌وجو یا فیلترهای شما یافت نشد."
 }

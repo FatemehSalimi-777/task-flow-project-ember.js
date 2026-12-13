@@ -288,5 +288,18 @@
   "teams.project-count": "{count, plural, one {# project} other {# projects}}",
   "teams.missing-member-count": "{count, plural, one {# member record is unavailable} other {# member records are unavailable}}",
   "teams.empty": "No teams found.",
-  "teams.load-error": "Unable to load teams."
+  "teams.load-error": "Unable to load teams.",
+  "teams.no-description": "No description provided.",
+  "teams.members": "Team members",
+  "teams.no-members": "No members",
+  "teams.more-members": "+{count} more",
+  "teams.search-placeholder": "Search teams, members or projects...",
+  "teams.leader-filter": "Filter by leader",
+  "teams.all-leaders": "All leaders",
+  "teams.sort-label": "Sort by",
+  "teams.sort-name-asc": "Name (A–Z)",
+  "teams.sort-name-desc": "Name (Z–A)",
+  "teams.sort-members": "Most members",
+  "teams.sort-projects": "Most projects",
+  "teams.no-results": "No teams match your search or filters."
 }
