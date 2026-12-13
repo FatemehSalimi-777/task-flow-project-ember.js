@@ -1,5 +1,6 @@
 import type { TOC } from '@ember/component/template-only';
 import { t } from 'ember-intl';
+import { LinkTo } from '@ember/routing';
 
 import Icon from 'taskflow/components/ui/icon';
 import Button from 'taskflow/components/ui/button';
@@ -129,6 +130,15 @@ const TeamCard: TOC<TeamCardSignature> = <template>
         </p>
       {{/if}}
     </div>
+    <LinkTo
+      @route="team-details"
+      @model={{@item.team.id}}
+      class="mt-4 inline-flex items-center gap-2 text-sm font-medium text-brand hover:underline"
+      data-test-view-team={{@item.team.id}}
+    >
+      <Icon @name="user" @size="sm" />
+      {{t "teams.details.view"}}
+    </LinkTo>
     {{#if @canEdit}}
       <div
         class="mt-4 flex flex-wrap justify-end gap-2 border-t border-border pt-4"

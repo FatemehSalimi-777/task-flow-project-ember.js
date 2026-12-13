@@ -20,6 +20,9 @@ Router.map(function () {
   this.route('kanban');
   this.route('calendar');
   this.route('team');
+  this.route('team-details', {
+    path: '/team/:team_id',
+  });
   this.route('reports');
   this.route('ui-kit');
   this.route('login');
