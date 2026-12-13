@@ -14,6 +14,7 @@ import Icon from 'taskflow/components/ui/icon';
 import Select, { type SelectOption } from 'taskflow/components/ui/select';
 
 import TeamCard from 'taskflow/components/teams/team-card';
+import TeamCreate from 'taskflow/components/teams/team-create';
 
 import type { TeamListItem, TeamsModel } from 'taskflow/types/teams';
 
@@ -30,11 +31,15 @@ export default class TeamList extends Component<TeamListSignature> {
   @tracked search = '';
   @tracked leaderId = '';
   @tracked sortBy = 'name-asc';
+  @tracked creationState: {
+    model: TeamsModel;
+    items: TeamListItem[];
+  } | null = null;
 
   get leaderOptions(): SelectOption[] {
     const leaders = new Map<string, string>();
 
-    for (const item of this.args.model.teams) {
+    for (const item of this.allTeams) {
       if (item.leader) {
         leaders.set(item.leader.id, item.leader.name);
       }
@@ -95,7 +100,7 @@ export default class TeamList extends Component<TeamListSignature> {
   get filteredTeams(): TeamListItem[] {
     const query = this.normalizeSearch(this.search);
 
-    const teams = this.args.model.teams.filter((item) => {
+    const teams = this.allTeams.filter((item) => {
       const searchableFields = [
         item.team.name,
         item.team.description,
@@ -150,6 +155,21 @@ export default class TeamList extends Component<TeamListSignature> {
     });
   }
 
+  get allTeams(): TeamListItem[] {
+    const creationState = this.creationState;
+
+    const existingIds = new Set(
+      this.args.model.teams.map((item) => item.team.id),
+    );
+
+    const createdItems =
+      creationState?.model === this.args.model
+        ? creationState.items.filter((item) => !existingIds.has(item.team.id))
+        : [];
+
+    return [...this.args.model.teams, ...createdItems];
+  }
+
   @action
   updateSearch(value: string): void {
     this.search = value;
@@ -171,6 +191,23 @@ export default class TeamList extends Component<TeamListSignature> {
     this.leaderId = '';
     this.sortBy = 'name-asc';
   }
+  @action
+  handleTeamCreated(item: TeamListItem): void {
+    const previousItems =
+      this.creationState?.model === this.args.model
+        ? this.creationState.items
+        : [];
+
+    this.creationState = {
+      model: this.args.model,
+      items: [...previousItems, item],
+    };
+
+    // Make the newly created team immediately visible.
+    this.search = '';
+    this.leaderId = '';
+    this.sortBy = 'name-asc';
+  }
 
   <template>
     <div class="mt-6 min-w-0" data-test-team-list>
@@ -178,6 +215,8 @@ export default class TeamList extends Component<TeamListSignature> {
         class="rounded-card border border-border bg-surface p-4"
         data-test-team-filters
       >
+
+        <TeamCreate @model={{@model}} @onCreated={{this.handleTeamCreated}} />
         <div class="grid items-end gap-4 sm:grid-cols-2 xl:grid-cols-3">
           <Input
             @id="team-search"

@@ -21,6 +21,7 @@ import type {
   Team,
   User,
   Project,
+  CreatePayload,
 } from 'taskflow/types/entities';
 
 import { SESSION_STORAGE_KEY } from 'taskflow/types/session';
@@ -119,6 +120,36 @@ class MultipleTeamsApi extends TeamFoundationApi {
   ];
 }
 
+class TeamCreateApi extends TeamFoundationApi {
+  createdPayload: CreatePayload<'teams'> | null = null;
+
+  createRecord(
+    resource: ResourceName,
+    payload: CreatePayload<'teams'>,
+  ): Promise<Team> {
+    if (resource !== 'teams') {
+      return Promise.reject(new Error('Unsupported resource'));
+    }
+
+    this.createdPayload = payload;
+
+    const team: Team = {
+      id: 'team-created-1',
+      ...payload,
+    };
+
+    this.teams = [...this.teams, team];
+
+    return Promise.resolve(team);
+  }
+}
+
+class FailingTeamCreateApi extends TeamFoundationApi {
+  createRecord(): Promise<Team> {
+    return Promise.reject(new Error('API unavailable'));
+  }
+}
+
 module('Acceptance | team', function (hooks) {
   setupApplicationTest(hooks);
 
@@ -147,7 +178,7 @@ module('Acceptance | team', function (hooks) {
 
     assert.dom('[data-test-team-leader]').hasText('Sara Ahmadi');
 
-    assert.dom('[data-test-team-member-count]').hasText(/^[3۳٣]\s/);
+    assert.dom('[data-test-team-member-count]').hasText('3 members');
 
     assert.dom('[data-test-team-project-count]').hasText(/^[2۲٢]\s/);
 
@@ -199,7 +230,7 @@ module('Acceptance | team', function (hooks) {
       .dom('[data-test-team-leader]')
       .hasText(/Unknown leader|سرپرست نامشخص/);
 
-    assert.dom('[data-test-team-member-count]').hasText(/^[1۱١]\s/);
+    assert.dom('[data-test-team-member-count]').hasText('1 member');
 
     assert.dom('[data-test-team-missing-members]').hasText(/\S/);
 
@@ -325,5 +356,98 @@ module('Acceptance | team', function (hooks) {
       .hasText('Ali Mohammadi');
 
     assert.dom('[data-test-team-more-members]').doesNotExist();
+  });
+  test('admin can create a team and see it immediately', async function (assert) {
+    this.owner.register('service:api', TeamCreateApi);
+
+    await visit('/team');
+
+    await click('[data-test-new-team]');
+
+    await fillIn('[data-test-new-team-name]', 'Quality Assurance');
+
+    await fillIn('[data-test-new-team-description]', 'Software testing team');
+
+    await select('[data-test-new-team-leader]', 'u-2');
+
+    await click('[data-test-team-member-option="u-3"]');
+
+    await click('[data-test-create-team-submit]');
+
+    assert.dom('[data-test-team-create-success]').exists();
+
+    assert.dom('[data-test-team-create-form]').doesNotExist();
+
+    assert.dom('[data-test-team-card="team-created-1"]').exists();
+
+    assert
+      .dom('[data-test-team-card="team-created-1"] [data-test-team-name]')
+      .hasText('Quality Assurance');
+
+    const api = this.owner.lookup('service:api') as unknown as TeamCreateApi;
+
+    assert.deepEqual(
+      api.createdPayload,
+      {
+        name: 'Quality Assurance',
+        description: 'Software testing team',
+        leaderId: 'u-2',
+        memberIds: ['u-2', 'u-3'],
+      },
+      'The API receives the correct team payload',
+    );
+  });
+  test('it prevents creating a team with a duplicate name', async function (assert) {
+    this.owner.register('service:api', TeamCreateApi);
+
+    await visit('/team');
+
+    await click('[data-test-new-team]');
+
+    await fillIn('[data-test-new-team-name]', 'Development');
+
+    await select('[data-test-new-team-leader]', 'u-1');
+
+    await click('[data-test-create-team-submit]');
+
+    assert.dom('[data-test-team-create-error]').hasText(/already exists/i);
+
+    const api = this.owner.lookup('service:api') as unknown as TeamCreateApi;
+
+    assert.strictEqual(
+      api.createdPayload,
+      null,
+      'No API creation request should be made',
+    );
+  });
+  test('members cannot access team creation', async function (assert) {
+    localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(MEMBER_USER));
+
+    await visit('/team');
+
+    assert.dom('[data-test-new-team]').doesNotExist();
+
+    assert.dom('[data-test-team-create-form]').doesNotExist();
+
+    assert.dom('[data-test-team-card="team-1"]').exists();
+  });
+  test('it displays an error when team creation fails', async function (assert) {
+    this.owner.register('service:api', FailingTeamCreateApi);
+
+    await visit('/team');
+
+    await click('[data-test-new-team]');
+
+    await fillIn('[data-test-new-team-name]', 'Quality Assurance');
+
+    await select('[data-test-new-team-leader]', 'u-1');
+
+    await click('[data-test-create-team-submit]');
+
+    assert.dom('[data-test-team-create-error]').exists();
+
+    assert.dom('[data-test-team-create-success]').doesNotExist();
+
+    assert.dom('[data-test-team-create-form]').exists();
   });
 });
