@@ -639,7 +639,7 @@ module('Acceptance | projects', function (hooks) {
       .dom('[data-test-project-edit-error]')
       .includesText('Unable to update the project.');
 
-    assert.dom('[data-test-project-edit-name]').hasValue('Updated project');
+    assert.dom('[data-test-edit-project-name]').hasValue('Updated project');
 
     assert
       .dom('[data-test-project-card="p-1"]')
@@ -712,7 +712,6 @@ module('Acceptance | projects', function (hooks) {
 
     await click('[data-test-delete-project="p-empty"]');
 
-    await click('[data-test-project-lifecycle-confirm]');
     await click('[data-test-project-lifecycle-confirm]');
 
     assert.dom('[data-test-cascade-preview]').exists();
@@ -802,6 +801,13 @@ module('Acceptance | projects', function (hooks) {
     await visit('/projects');
 
     await click('[data-test-delete-project="p-empty"]');
+
+    await click('[data-test-project-lifecycle-confirm]');
+
+    // First confirmation: preview.
+    assert.dom('[data-test-cascade-preview]').exists();
+
+    // Second confirmation: execute deletion.
     await click('[data-test-project-lifecycle-confirm]');
 
     assert.dom('[data-test-project-lifecycle-error]').exists();

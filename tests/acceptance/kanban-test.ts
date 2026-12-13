@@ -1601,19 +1601,17 @@ module('Acceptance | kanban', function (hooks) {
 
       assert.strictEqual(document.documentElement.lang, 'fa-ir');
 
-      assert.dom('[data-test-page-title]').hasText('Ø¨Ø±Ø¯ Ú©Ø§Ù†Ø¨Ø§Ù†');
+      assert.dom('[data-test-page-title]').hasText('برد کانبان');
 
       assert
         .dom('[data-test-kanban-scroll-region]')
-        .hasAttribute('aria-label', 'Ø¨Ø±Ø¯ Ú©Ø§Ù†Ø¨Ø§Ù† Ú¯Ø±Ø¯Ø´ Ú©Ø§Ø±');
+        .hasAttribute('aria-label', 'برد کانبان گردش کار');
 
       assert.dom('[data-test-kanban-column]').exists({ count: 4 });
 
       assert.dom('[data-test-kanban-card]').exists({ count: 4 });
 
-      assert
-        .dom('#kanban-move-controls-title')
-        .hasText('Ø¬Ø§Ø¨Ù‡â€ŒØ¬Ø§ÛŒÛŒ ÙˆØ¸ÛŒÙÙ‡');
+      assert.dom('#kanban-move-controls-title').hasText(' جابه‌جایی وظیفه');
 
       await select('[data-test-language-select]', 'en-us');
 

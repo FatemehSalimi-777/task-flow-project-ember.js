@@ -34,7 +34,7 @@ const KanbanCard: TOC<KanbanCardSignature> = <template>
     class="min-w-0 rounded-card border border-border bg-surface p-4 shadow-card transition-theme hover:border-muted
       {{if @canDrag 'cursor-grab active:cursor-grabbing'}}
       {{if @isDragging 'opacity-50'}}"
-    draggable={{if @canDrag "true" "false"}}
+    draggable={{@canDrag}}
     data-test-kanban-card={{@item.task.id}}
     data-test-kanban-dragging={{if @isDragging "true" "false"}}
     {{on "dragstart" (fn @onDragStart @item)}}

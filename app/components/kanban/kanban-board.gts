@@ -211,7 +211,13 @@ export default class KanbanBoard extends Component<KanbanBoardSignature> {
   }
 
   get columns(): KanbanColumn[] {
-    return buildKanbanColumns(this.filteredTasks);
+    return buildKanbanColumns(this.filteredTasks).map((column) => ({
+      ...column,
+      tasks: column.tasks.map((item) => ({
+        ...item,
+        canDrag: this.canDragItem(item),
+      })),
+    }));
   }
 
   get showMoveControls(): boolean {
@@ -352,7 +358,6 @@ export default class KanbanBoard extends Component<KanbanBoardSignature> {
     );
   }
 
-  @action
   canDragItem(item: TaskListItem): boolean {
     return !this.isMoving && this.hasItemWorkflowPermission(item);
   }
@@ -1070,7 +1075,6 @@ export default class KanbanBoard extends Component<KanbanBoardSignature> {
             <KanbanColumnComponent
               @column={{column}}
               @isDropTarget={{this.isDropTarget column.status}}
-              @canDragItem={{this.canDragItem}}
               @isDraggingItem={{this.isDraggingItem}}
               @isCardDropTarget={{this.isCardDropTarget}}
               @onDragStart={{this.startDrag}}

@@ -180,7 +180,7 @@ module('Acceptance | team', function (hooks) {
 
     assert.dom('[data-test-team-member-count]').hasText('3 members');
 
-    assert.dom('[data-test-team-project-count]').hasText(/^[2۲٢]\s/);
+    assert.dom('[data-test-team-project-count]').hasText('2 projects');
 
     assert.dom('[data-test-team-error]').doesNotExist();
   });

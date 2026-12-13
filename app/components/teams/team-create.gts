@@ -104,6 +104,7 @@ export default class TeamCreate extends Component<TeamCreateSignature> {
     return userId === this.draft.leaderId;
   }
 
+  @action
   isMemberDisabled(userId: string): boolean {
     return this.isSaving || userId === this.draft.leaderId;
   }

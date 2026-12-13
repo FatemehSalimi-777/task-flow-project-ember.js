@@ -21,8 +21,6 @@ interface KanbanColumnSignature {
     column: KanbanColumn;
     isDropTarget: boolean;
 
-    canDragItem: (item: TaskListItem) => boolean;
-
     isDraggingItem: (item: TaskListItem) => boolean;
 
     isCardDropTarget: (
@@ -109,7 +107,7 @@ const KanbanColumnComponent: TOC<KanbanColumnSignature> = <template>
 
           <KanbanCard
             @item={{item}}
-            @canDrag={{@canDragItem item}}
+            @canDrag={{if item.canDrag true false}}
             @isDragging={{@isDraggingItem item}}
             @onDragStart={{@onDragStart}}
             @onDragEnd={{@onDragEnd}}
