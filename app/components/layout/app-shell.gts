@@ -22,8 +22,10 @@ export default class AppShell extends Component<AppShellSignature> {
       'md:sticky md:top-0 md:h-dvh',
       'md:transition-[width] md:duration-200',
       'motion-reduce:transition-none',
-      this.isMobileOpen ? 'flex w-full' : 'hidden',
-      'md:flex',
+      this.isMobileOpen
+        ? 'fixed inset-y-0 start-0 z-40 flex w-80 max-w-[85vw] shadow-dropdown'
+        : 'hidden',
+      'md:flex md:static md:z-auto md:max-w-none md:shadow-none',
       this.isCollapsed ? 'md:w-sidebar-collapsed' : 'md:w-sidebar',
     ].join(' ');
   }
@@ -43,11 +45,27 @@ export default class AppShell extends Component<AppShellSignature> {
     this.isMobileOpen = false;
   }
 
+  @action
+  handleKeydown(event: KeyboardEvent): void {
+    if (event.key === 'Escape' && this.isMobileOpen) {
+      this.closeMobile();
+    }
+  }
+
   <template>
     <div
       class="flex min-h-dvh flex-col bg-background text-content transition-theme md:flex-row"
       data-test-app-shell
     >
+      {{#if this.isMobileOpen}}
+        <button
+          type="button"
+          class="fixed inset-0 z-30 bg-black/40 md:hidden"
+          aria-label={{t "layout.toggle-navigation"}}
+          data-test-sidebar-backdrop
+          {{on "click" this.closeMobile}}
+        ></button>
+      {{/if}}
       <div
         id="taskflow-sidebar"
         class={{this.sidebarClasses}}
@@ -65,6 +83,7 @@ export default class AppShell extends Component<AppShellSignature> {
           @mobileOpen={{this.isMobileOpen}}
           @onToggleSidebar={{this.toggleSidebar}}
           @onToggleMobile={{this.toggleMobile}}
+          @onKeydown={{this.handleKeydown}}
         />
 
         <main

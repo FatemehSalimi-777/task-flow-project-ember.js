@@ -14,6 +14,7 @@ interface HeaderSignature {
     mobileOpen: boolean;
     onToggleSidebar: () => void;
     onToggleMobile: () => void;
+    onKeydown: (event: KeyboardEvent) => void;
   };
 }
 
@@ -41,6 +42,7 @@ const Header: TOC<HeaderSignature> = <template>
         @variant="ghost"
         @size="md"
         @onClick={{@onToggleMobile}}
+        @onKeydown={{@onKeydown}}
         class="md:hidden"
         aria-label={{t "layout.toggle-navigation"}}
         title={{t "layout.toggle-navigation"}}

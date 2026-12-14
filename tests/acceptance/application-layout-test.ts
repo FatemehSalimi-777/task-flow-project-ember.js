@@ -1,5 +1,5 @@
 import { module, test } from 'qunit';
-import { visit, currentURL, click } from '@ember/test-helpers';
+import { visit, currentURL, click, triggerKeyEvent } from '@ember/test-helpers';
 import { setupApplicationTest } from 'taskflow/tests/helpers';
 import MockApiService from 'taskflow/tests/helpers/mock-api';
 import {
@@ -64,7 +64,7 @@ module('Acceptance | application layout', function (hooks) {
   test('it renders all navigation links', async function (assert) {
     await visit('/');
 
-    assert.dom('[data-test-nav]').exists({ count: 9 });
+    assert.dom('[data-test-nav]').exists({ count: 10 });
   });
   test('it toggles desktop sidebar collapse', async function (assert) {
     await visit('/');
@@ -88,6 +88,27 @@ module('Acceptance | application layout', function (hooks) {
     await click('[data-test-toggle-sidebar]');
 
     assert.dom('[data-test-sidebar-container]').hasClass('md:w-sidebar');
+    assert.dom('[data-test-toggle-sidebar]').hasClass('hidden');
+    assert.dom('[data-test-toggle-sidebar]').hasClass('md:inline-flex');
+
+    assert.dom('[data-test-toggle-mobile]').hasClass('md:hidden');
+  });
+  test('it closes mobile navigation when Escape is pressed', async function (assert) {
+    await visit('/');
+
+    await click('[data-test-toggle-mobile]');
+
+    assert.dom('[data-test-sidebar-backdrop]').exists();
+
+    await triggerKeyEvent('[data-test-toggle-mobile]', 'keydown', 'Escape');
+
+    assert.dom('[data-test-sidebar-backdrop]').doesNotExist();
+
+    assert.dom('[data-test-sidebar-container]').hasClass('hidden');
+
+    assert
+      .dom('[data-test-toggle-mobile]')
+      .hasAttribute('aria-expanded', 'false');
   });
 
   test('it toggles mobile navigation', async function (assert) {
@@ -110,5 +131,29 @@ module('Acceptance | application layout', function (hooks) {
     assert
       .dom('[data-test-toggle-mobile]')
       .hasAttribute('aria-expanded', 'false');
+    assert.dom('[data-test-toggle-mobile]').hasClass('md:hidden');
+
+    assert.dom('[data-test-toggle-sidebar]').hasClass('hidden');
+    assert.dom('[data-test-toggle-sidebar]').hasClass('md:inline-flex');
+  });
+  test('it navigates to notifications from the sidebar', async function (assert) {
+    await visit('/notifications');
+
+    assert.strictEqual(currentURL(), '/notifications');
+
+    assert.dom('[data-test-nav="notifications"]').hasClass('active');
+  });
+  test('it closes mobile navigation when the backdrop is clicked', async function (assert) {
+    await visit('/');
+
+    await click('[data-test-toggle-mobile]');
+
+    assert.dom('[data-test-sidebar-backdrop]').exists();
+
+    await click('[data-test-sidebar-backdrop]');
+
+    assert.dom('[data-test-sidebar-backdrop]').doesNotExist();
+
+    assert.dom('[data-test-sidebar-container]').hasClass('hidden');
   });
 });

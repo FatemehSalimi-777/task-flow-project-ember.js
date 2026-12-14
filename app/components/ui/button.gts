@@ -17,6 +17,7 @@ interface ButtonSignature {
     loading?: boolean;
     fullWidth?: boolean;
     onClick?: (event: MouseEvent) => void;
+    onKeydown?: (event: KeyboardEvent) => void;
   };
 
   Blocks: {
@@ -86,6 +87,10 @@ export default class Button extends Component<ButtonSignature> {
 
     this.args.onClick?.(event);
   }
+  @action
+  handleKeydown(event: KeyboardEvent): void {
+    this.args.onKeydown?.(event);
+  }
 
   <template>
     <button
@@ -95,6 +100,7 @@ export default class Button extends Component<ButtonSignature> {
       disabled={{this.isDisabled}}
       aria-busy={{if @loading "true" "false"}}
       {{on "click" this.handleClick}}
+      {{on "keydown" this.handleKeydown}}
     >
       {{#if @loading}}
         <span

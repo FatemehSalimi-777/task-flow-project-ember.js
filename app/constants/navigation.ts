@@ -33,6 +33,11 @@ export const MAIN_NAVIGATION: readonly NavigationItem[] = [
     icon: 'user',
   },
   {
+    label: 'nav.notifications',
+    route: 'notifications',
+    icon: 'bell',
+  },
+  {
     label: 'nav.calendar',
     route: 'calendar',
     icon: 'calendar',
