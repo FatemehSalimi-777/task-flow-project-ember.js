@@ -16,6 +16,7 @@ Router.map(function () {
   this.route('task-details', {
     path: '/tasks/:task_id',
   });
+  this.route('notifications');
   this.route('settings');
   this.route('kanban');
   this.route('calendar');

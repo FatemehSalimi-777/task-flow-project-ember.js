@@ -353,5 +353,20 @@
   "teams.details.member-inactive": "غیرفعال",
   "teams.details.projects": "پروژه‌های مرتبط",
   "teams.details.no-members": "هیچ عضوی به این تیم اختصاص داده نشده است.",
-  "teams.details.no-projects": "هیچ پروژه‌ای به این تیم اختصاص داده نشده است."
+  "teams.details.no-projects": "هیچ پروژه‌ای به این تیم اختصاص داده نشده است.",
+  "notifications.title": "اعلان‌ها",
+  "notifications.description": "از فعالیت‌های خود مطلع شوید.",
+  "notifications.empty": "در حال حاضر اعلانی برای نمایش وجود ندارد.",
+  "notifications.load-error": "دریافت اعلان‌ها با خطا مواجه شد.",
+  "notifications.read": "خوانده‌شده",
+  "notifications.unread": "خوانده‌نشده",
+  "notifications.related-entity": "مورد مرتبط:",
+  "notifications.entities.project": "پروژه",
+  "notifications.entities.task": "وظیفه",
+  "notifications.entities.comment": "دیدگاه",
+  "notifications.types.task-assigned": "وظیفه‌ای به شما اختصاص داده شد",
+  "notifications.types.task-updated": "یک وظیفه به‌روزرسانی شد",
+  "notifications.types.comment-added": "دیدگاه جدیدی ثبت شد",
+  "notifications.types.deadline-reminder": "یادآوری مهلت انجام وظیفه",
+  "notifications.types.project-updated": "یک پروژه به‌روزرسانی شد"
 }

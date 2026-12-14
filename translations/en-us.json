@@ -353,5 +353,20 @@
   "teams.details.member-inactive": "Inactive",
   "teams.details.projects": "Related projects",
   "teams.details.no-members": "No members are assigned to this team.",
-  "teams.details.no-projects": "No projects are assigned to this team."
+  "teams.details.no-projects": "No projects are assigned to this team.",
+  "notifications.title": "Notifications",
+  "notifications.description": "Stay updated with your activities.",
+  "notifications.empty": "You have no notifications.",
+  "notifications.load-error": "Failed to load notifications.",
+  "notifications.read": "Read",
+  "notifications.unread": "Unread",
+  "notifications.related-entity": "Related item:",
+  "notifications.entities.project": "Project",
+  "notifications.entities.task": "Task",
+  "notifications.entities.comment": "Comment",
+  "notifications.types.task-assigned": "A task has been assigned to you",
+  "notifications.types.task-updated": "A task has been updated",
+  "notifications.types.comment-added": "A new comment has been added",
+  "notifications.types.deadline-reminder": "Task deadline reminder",
+  "notifications.types.project-updated": "A project has been updated"
 }
