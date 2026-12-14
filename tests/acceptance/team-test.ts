@@ -1,6 +1,13 @@
 import Service from '@ember/service';
 import { module, test } from 'qunit';
-import { visit, fillIn, select, click, findAll } from '@ember/test-helpers';
+import {
+  visit,
+  fillIn,
+  select,
+  click,
+  findAll,
+  currentURL,
+} from '@ember/test-helpers';
 
 import { setupApplicationTest } from 'taskflow/tests/helpers';
 import { ApiError } from 'taskflow/services/api';
@@ -111,6 +118,20 @@ class IncompleteTeamApi extends TeamFoundationApi {
       memberIds: ['u-1', 'u-1', 'missing-member'],
     },
   ];
+}
+
+class EmptyTeamRelationsApi extends TeamFoundationApi {
+  protected override users: User[] = [];
+
+  protected override get projects(): Project[] {
+    return [];
+  }
+}
+
+class InactiveTeamMemberApi extends TeamFoundationApi {
+  protected override users: User[] = USERS.map((user) =>
+    user.id === 'u-2' ? { ...user, active: false } : user,
+  );
 }
 
 class MultipleTeamsApi extends TeamFoundationApi {
@@ -1052,5 +1073,106 @@ module('Acceptance | team', function (hooks) {
     assert.dom('[data-test-delete-team]').doesNotExist();
 
     assert.dom('[data-test-team-delete-form]').doesNotExist();
+  });
+  test('it displays team details with members and related projects', async function (assert) {
+    await visit('/team/team-1');
+
+    assert.dom('[data-test-team-details]').exists();
+
+    assert.dom('[data-test-team-details-name]').hasText('Development');
+
+    assert.dom('[data-test-team-overview]').exists();
+
+    assert.dom('[data-test-team-overview-leader-name]').hasText('Sara Ahmadi');
+
+    assert.dom('[data-test-team-overview-member-count]').hasText('3');
+
+    assert.dom('[data-test-team-overview-project-count]').hasText('2');
+
+    assert.dom('[data-test-team-members]').exists();
+
+    assert.dom('[data-test-team-member]').exists({ count: 3 });
+
+    assert.dom('[data-test-team-member="u-1"]').exists();
+
+    assert.dom('[data-test-team-member="u-2"]').exists();
+
+    assert.dom('[data-test-team-member="u-3"]').exists();
+
+    assert.dom('[data-test-team-member-leader]').exists({ count: 1 });
+
+    assert.dom('[data-test-team-member-role]').exists({ count: 3 });
+
+    assert.dom('[data-test-team-member-status]').exists({ count: 3 });
+
+    assert.dom('[data-test-team-projects]').exists();
+
+    assert.dom('[data-test-team-project]').exists({ count: 2 });
+
+    assert.dom('[data-test-team-project="p-1"]').exists();
+
+    assert.dom('[data-test-team-project="p-2"]').exists();
+
+    assert
+      .dom('[data-test-team-project-view="p-1"]')
+      .hasAttribute('href', '/projects/p-1');
+  });
+  test('it navigates to project details from team details', async function (assert) {
+    await visit('/team/team-1');
+
+    await click('[data-test-team-project-view="p-1"]');
+
+    assert.strictEqual(currentURL(), '/projects/p-1');
+
+    assert.dom('[data-test-project-details-name]').hasText('TaskFlow Platform');
+  });
+  test('it displays empty states when team has no resolved relations', async function (assert) {
+    this.owner.register('service:api', EmptyTeamRelationsApi);
+
+    await visit('/team/team-1');
+
+    assert.dom('[data-test-team-details]').exists();
+
+    assert.dom('[data-test-team-members-empty]').exists();
+
+    assert.dom('[data-test-team-projects-empty]').exists();
+  });
+  test('it displays inactive team members correctly', async function (assert) {
+    this.owner.register('service:api', InactiveTeamMemberApi);
+
+    await visit('/team/team-1');
+
+    assert
+      .dom('[data-test-team-member="u-2"] [data-test-team-member-status]')
+      .hasText('Inactive');
+  });
+  test('it handles a missing team', async function (assert) {
+    await visit('/team/missing-team');
+
+    assert.dom('[data-test-team-details-error]').exists();
+
+    assert.dom('[data-test-team-details]').doesNotExist();
+  });
+  test('it handles team details API errors', async function (assert) {
+    this.owner.register('service:api', FailingApiService);
+
+    await visit('/team/team-1');
+
+    assert.dom('[data-test-team-details-error]').exists();
+
+    assert.dom('[data-test-team-details]').doesNotExist();
+  });
+  test('it allows members to view team details', async function (assert) {
+    localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(MEMBER_USER));
+
+    await visit('/team/team-1');
+
+    assert.strictEqual(currentURL(), '/team/team-1');
+
+    assert.dom('[data-test-team-details]').exists();
+
+    assert.dom('[data-test-team-members]').exists();
+
+    assert.dom('[data-test-team-projects]').exists();
   });
 });

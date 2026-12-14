@@ -343,5 +343,15 @@
   "teams.details.view": "View details",
   "teams.details.back": "Back to teams",
   "teams.details.not-found": "Team not found.",
-  "teams.details.load-error": "Unable to load team details."
+  "teams.details.load-error": "Unable to load team details.",
+  "teams.details.overview": "Team overview",
+  "teams.details.total-members": "Total members",
+  "teams.details.total-projects": "Total projects",
+  "teams.details.unresolved-members": "Unresolved members",
+  "teams.details.members": "Team members",
+  "teams.details.member-active": "Active",
+  "teams.details.member-inactive": "Inactive",
+  "teams.details.projects": "Related projects",
+  "teams.details.no-members": "No members are assigned to this team.",
+  "teams.details.no-projects": "No projects are assigned to this team."
 }

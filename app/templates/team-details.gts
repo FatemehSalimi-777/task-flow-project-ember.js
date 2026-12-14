@@ -5,6 +5,9 @@ import { t } from 'ember-intl';
 import Icon from 'taskflow/components/ui/icon';
 
 import type { TeamDetailsModel } from 'taskflow/types/team-details';
+import TeamOverview from 'taskflow/components/teams/team-overview';
+import TeamMembers from 'taskflow/components/teams/team-members';
+import TeamProjects from 'taskflow/components/teams/team-projects';
 
 interface TeamDetailsSignature {
   Args: {
@@ -42,6 +45,9 @@ const TeamDetailsPage: TOC<TeamDetailsSignature> = <template>
             {{/if}}
           </p>
         </div>
+        <TeamOverview @item={{details}} />
+        <TeamMembers @item={{details}} />
+        <TeamProjects @item={{details}} />
       {{else}}
         <div
           class="mt-6 rounded-card border border-danger bg-danger-soft p-4 text-sm text-danger"

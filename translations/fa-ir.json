@@ -343,5 +343,15 @@
   "teams.details.view": "مشاهده جزئیات",
   "teams.details.back": "بازگشت به تیم‌ها",
   "teams.details.not-found": "تیم یافت نشد.",
-  "teams.details.load-error": "بارگذاری جزئیات تیم امکان‌پذیر نیست."
+  "teams.details.load-error": "بارگذاری جزئیات تیم امکان‌پذیر نیست.",
+  "teams.details.overview": "نمای کلی تیم",
+  "teams.details.total-members": "تعداد اعضا",
+  "teams.details.total-projects": "تعداد پروژه‌ها",
+  "teams.details.unresolved-members": "اعضای نامعتبر",
+  "teams.details.members": "اعضای تیم",
+  "teams.details.member-active": "فعال",
+  "teams.details.member-inactive": "غیرفعال",
+  "teams.details.projects": "پروژه‌های مرتبط",
+  "teams.details.no-members": "هیچ عضوی به این تیم اختصاص داده نشده است.",
+  "teams.details.no-projects": "هیچ پروژه‌ای به این تیم اختصاص داده نشده است."
 }
