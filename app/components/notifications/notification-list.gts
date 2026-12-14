@@ -1,4 +1,4 @@
-import type { TOC } from '@ember/component/template-only';
+import Component from '@glimmer/component';
 import { t } from 'ember-intl';
 
 import Icon from 'taskflow/components/ui/icon';
@@ -12,25 +12,29 @@ interface NotificationListSignature {
   };
 }
 
-const NotificationList: TOC<NotificationListSignature> = <template>
-  {{#if (gt @notifications.length 0)}}
-    <div class="mt-6 space-y-3" data-test-notification-list>
-      {{#each @notifications as |notification|}}
-        <NotificationItem @notification={{notification}} />
-      {{/each}}
-    </div>
-  {{else}}
-    <div
-      class="mt-6 rounded-card border border-border bg-surface p-10 text-center"
-      data-test-notification-empty
-    >
-      <Icon @name="bell" @size="xl" />
+export default class NotificationList extends Component<NotificationListSignature> {
+  get hasNotifications(): boolean {
+    return this.args.notifications.length > 0;
+  }
 
-      <p class="mt-4 font-semibold text-content">
-        {{t "notifications.empty"}}
-      </p>
-    </div>
-  {{/if}}
-</template>;
+  <template>
+    {{#if this.hasNotifications}}
+      <div class="mt-6 space-y-3" data-test-notification-list>
+        {{#each @notifications as |notification|}}
+          <NotificationItem @notification={{notification}} />
+        {{/each}}
+      </div>
+    {{else}}
+      <div
+        class="mt-6 rounded-card border border-border bg-surface p-10 text-center"
+        data-test-notification-empty
+      >
+        <Icon @name="bell" @size="xl" />
 
-export default NotificationList;
+        <p class="mt-4 font-semibold text-content">
+          {{t "notifications.empty"}}
+        </p>
+      </div>
+    {{/if}}
+  </template>
+}
